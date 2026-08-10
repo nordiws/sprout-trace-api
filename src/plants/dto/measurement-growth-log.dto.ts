@@ -6,8 +6,12 @@ export class MeasurementGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  measurement!: {
-    height?: number
+  measurementLog!: {
+    heightCm?: number
+    widthCm?: number
+    nodeCount?: number
+    leafColor?: string
+    vigorScore?: number
     temperature?: string
     humidity?: string
     ph?: string
@@ -19,9 +23,9 @@ export class MeasurementGrowthLogDTO
 
     return {
       ...this.baseCreateInput(plantId),
-      measurement: {
+      measurementLog: {
         create: {
-          ...this.measurement,
+          ...this.measurementLog,
         },
       },
     }

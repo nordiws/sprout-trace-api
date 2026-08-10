@@ -6,8 +6,8 @@ export class TreatmentGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  treatment!: {
-    type: TreatmentType
+  treatmentLog!: {
+    treatmentType: TreatmentType
     reason: string
     productName?: string
     dosage?: string
@@ -20,13 +20,7 @@ export class TreatmentGrowthLogDTO
     return {
       ...this.baseCreateInput(plantId),
       treatmentLog: {
-        create: {
-          treatmentType: this.treatment.type,
-          reason: this.treatment.reason,
-          productName: this.treatment.productName ?? null,
-          dosage: this.treatment.dosage ?? null,
-          appliedBy: this.treatment.appliedBy ?? null,
-        },
+        create: this.treatmentLog,
       },
     }
   }

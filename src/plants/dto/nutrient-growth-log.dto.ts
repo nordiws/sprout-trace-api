@@ -10,11 +10,14 @@ export class NutrientGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  nutrient!: {
+  nutrientLog!: {
     nutrientName: string
-    product: string
+    brand?: string
     dosage: string
     method: NutrientApplicationMethod
+    phAdjusted?: boolean
+    ecValue?: string
+    runoffObserved?: boolean
   }
 
   toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
@@ -24,7 +27,7 @@ export class NutrientGrowthLogDTO
       ...this.baseCreateInput(plantId),
       nutrientLog: {
         create: {
-          ...this.nutrient,
+          ...this.nutrientLog,
         },
       },
     }

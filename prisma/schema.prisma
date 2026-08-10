@@ -200,7 +200,7 @@ model PlantGrowthLog {
   notes        String?
   plantId      String
   createdAt    DateTime           @default(now())
-  measurement  GrowthMeasurement?
+  measurementLog  GrowthMeasurementLog?
   nutrientLog  NutrientLog?
   pestLog      PestLog?
   plant        Plant              @relation(fields: [plantId], references: [id])
@@ -212,7 +212,7 @@ model PlantGrowthLog {
   @@index([date])
 }
 
-model GrowthMeasurement {
+model GrowthMeasurementLog {
   id          String         @id @default(uuid())
   heightCm    Int?
   widthCm     Int?

@@ -12,31 +12,31 @@ export class PlantGrowthLogDTOFactory {
       case 'MEASUREMENT':
         return Object.assign(new MeasurementGrowthLogDTO(), {
           ...dto,
-          measurement: dto.measurementLog,
+          measurementLog: dto.measurementLog,
         })
 
       case 'NUTRIENTS':
         return Object.assign(new NutrientGrowthLogDTO(), {
           ...dto,
-          nutrient: dto.nutrientLog,
+          nutrientLog: dto.nutrientLog,
         })
 
       case 'PEST_ISSUE':
         return Object.assign(new PestGrowthLogDTO(), {
           ...dto,
-          pest: dto.pestLog,
+          pestLog: dto.pestLog,
         })
 
       case 'TRAINING':
         return Object.assign(new TrainingGrowthLogDTO(), {
           ...dto,
-          training: dto.trainingLog,
+          trainingLog: dto.trainingLog,
         })
 
       case 'SPECIAL_TREATMENT':
         return Object.assign(new TreatmentGrowthLogDTO(), {
           ...dto,
-          treatment: dto.treatmentLog,
+          treatmentLog: dto.treatmentLog,
         })
 
       default:

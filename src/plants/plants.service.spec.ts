@@ -77,7 +77,7 @@ describe('PlantsService', () => {
           useValue: {
             findAllWithStrainAndLogs: jest.fn(),
             findOne: jest.fn(),
-            findByIdWithLastLog: jest.fn(),
+            findByIdWithAllLogs: jest.fn(),
             create: jest.fn(),
             update: jest.fn(),
             softDelete: jest.fn<Promise<void>, [string, string]>(),
@@ -124,13 +124,13 @@ describe('PlantsService', () => {
 
   describe('findOne', () => {
     it('should return plant details when found', async () => {
-      plantsRepository.findByIdWithLastLog.mockResolvedValue(
+      plantsRepository.findByIdWithAllLogs.mockResolvedValue(
         plantWithStrainAndLogs as any,
       )
 
       const result = await service.findOne(userId, plantId)
 
-      expect(plantsRepository.findByIdWithLastLog).toHaveBeenCalledWith(
+      expect(plantsRepository.findByIdWithAllLogs).toHaveBeenCalledWith(
         userId,
         plantId,
       )
@@ -138,7 +138,7 @@ describe('PlantsService', () => {
     })
 
     it('should throw error when plant is not found', async () => {
-      plantsRepository.findByIdWithLastLog.mockResolvedValue(null)
+      plantsRepository.findByIdWithAllLogs.mockResolvedValue(null)
 
       await expect(service.findOne(userId, plantId)).rejects.toThrow(
         'Plant not found',

@@ -30,7 +30,7 @@ export class PlantsService {
   }
 
   async findOne(userId: string, id: string): Promise<PlantDetailsDTO> {
-    const response = await this.plantsRepository.findByIdWithLastLog(userId, id)
+    const response = await this.plantsRepository.findByIdWithAllLogs(userId, id)
     if (!response) {
       throw new Error('Plant not found')
     }

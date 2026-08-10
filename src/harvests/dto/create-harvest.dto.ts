@@ -68,6 +68,10 @@ export class CreateHarvestDTO {
   @IsString()
   trimLoss?: string
 
+  @IsOptional()
+  @IsString()
+  totalYield?: string
+
   toEntity(userId: string): Prisma.HarvestCreateInput {
     return {
       code: generateCode(EntityCodePrefix.HARVEST),
@@ -89,7 +93,7 @@ export class CreateHarvestDTO {
       createdAt: new Date(),
       updatedAt: new Date(),
       active: true,
-      totalYield: '0 Kg',
+      totalYield: this.totalYield ?? '0 Kg',
       user: { connect: { id: userId } },
     }
   }

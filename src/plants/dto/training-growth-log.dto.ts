@@ -11,9 +11,10 @@ export class TrainingGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  training!: {
+  trainingLog!: {
     technique: TrainingTechnique
     intensity?: TrainingIntensity
+    description?: string
   }
 
   toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
@@ -23,7 +24,7 @@ export class TrainingGrowthLogDTO
       ...this.baseCreateInput(plantId),
       trainingLog: {
         create: {
-          ...this.training,
+          ...this.trainingLog,
         },
       },
     }

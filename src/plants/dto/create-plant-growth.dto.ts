@@ -5,6 +5,7 @@ import {
   PlantGrowthLogType,
   PlantPhase,
   TrainingIntensity,
+  TreatmentType,
   TrainingTechnique,
 } from '@prisma/client'
 import { Type } from 'class-transformer'
@@ -15,12 +16,30 @@ import {
   IsString,
   ValidateIf,
   ValidateNested,
+  IsBoolean,
+  IsNumber, // Added IsNumber for numeric fields
 } from 'class-validator'
 
 export class MeasurementLogDTO {
   @IsOptional()
+  @IsNumber()
+  heightCm?: number // Corrected name and type
+
+  @IsOptional()
+  @IsNumber()
+  widthCm?: number // Added missing field
+
+  @IsOptional()
+  @IsNumber()
+  nodeCount?: number // Added missing field
+
+  @IsOptional()
   @IsString()
-  height?: string
+  leafColor?: string // Added missing field
+
+  @IsOptional()
+  @IsNumber()
+  vigorScore?: number // Added missing field
 
   @IsOptional()
   @IsString()
@@ -44,13 +63,26 @@ export class NutrientLogDTO {
   nutrientName!: string
 
   @IsString()
-  product!: string
+  @IsOptional()
+  brand?: string
 
   @IsString()
   dosage!: string
 
   @IsEnum(NutrientApplicationMethod)
   method!: NutrientApplicationMethod
+
+  @IsBoolean()
+  @IsOptional()
+  phAdjusted?: boolean
+
+  @IsString()
+  @IsOptional()
+  ecValue?: string
+
+  @IsBoolean()
+  @IsOptional()
+  runoffObserved?: boolean
 }
 
 export class PestLogDTO {
@@ -58,15 +90,22 @@ export class PestLogDTO {
   pestType!: PestType
 
   @IsEnum(PestSeverity)
-  @IsOptional()
   severity!: PestSeverity
+
+  @IsOptional()
+  @IsString()
+  affectedArea?: string
+
+  @IsString()
+  symptoms!: string
 
   @IsOptional()
   @IsString()
   actionTaken?: string
 
-  @IsString()
-  symptoms: string
+  @IsOptional()
+  @IsBoolean()
+  resolved?: boolean
 }
 
 export class TrainingLogDTO {
@@ -76,15 +115,30 @@ export class TrainingLogDTO {
   @IsEnum(TrainingIntensity)
   @IsOptional()
   intensity?: TrainingIntensity
-}
-
-export class TreatmentLogDTO {
-  @IsString()
-  description!: string
 
   @IsOptional()
   @IsString()
-  product?: string
+  description?: string
+}
+
+export class TreatmentLogDTO {
+  @IsEnum(TreatmentType)
+  treatmentType!: TreatmentType
+
+  @IsString()
+  reason!: string
+
+  @IsOptional()
+  @IsString()
+  productName?: string
+
+  @IsOptional()
+  @IsString()
+  dosage?: string
+
+  @IsOptional()
+  @IsString()
+  appliedBy?: string
 }
 
 export class CreatePlantGrowthLogDTO {

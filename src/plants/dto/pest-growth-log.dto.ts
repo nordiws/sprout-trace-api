@@ -11,11 +11,13 @@ export class PestGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  pest!: {
+  pestLog!: {
     pestType: PestType
     severity: PestSeverity
-    actionTaken?: string
+    affectedArea?: string
     symptoms: string
+    actionTaken?: string
+    resolved?: boolean
   }
 
   toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
@@ -25,7 +27,7 @@ export class PestGrowthLogDTO
       ...this.baseCreateInput(plantId),
       pestLog: {
         create: {
-          ...this.pest,
+          ...this.pestLog,
         },
       },
     }

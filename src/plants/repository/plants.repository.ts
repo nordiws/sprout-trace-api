@@ -68,7 +68,15 @@ export class PlantsRepository implements IPlantsRepository {
           strain: true,
           seed: true,
           harvest: true,
-          growthLogs: true,
+          growthLogs: {
+            include: {
+              measurementLog: true,
+              nutrientLog: true,
+              pestLog: true,
+              trainingLog: true,
+              treatmentLog: true,
+            },
+          },
         },
       }),
     ])
@@ -93,7 +101,15 @@ export class PlantsRepository implements IPlantsRepository {
         strain: true,
         seed: true,
         harvest: true,
-        growthLogs: true,
+        growthLogs: {
+          include: {
+            measurementLog: true,
+            nutrientLog: true,
+            pestLog: true,
+            trainingLog: true,
+            treatmentLog: true,
+          },
+        },
       },
     })
   }
@@ -113,7 +129,15 @@ async update(
       strain: true,
       seed: true,
       harvest: true,
-      growthLogs: true,
+      growthLogs: {
+        include: {
+          measurementLog: true,
+          nutrientLog: true,
+          pestLog: true,
+          trainingLog: true,
+          treatmentLog: true,
+        },
+      },
     },
     data: {
       // Handle standard fields
@@ -165,10 +189,7 @@ async update(
     })
   }
 
-  findByIdWithLastLog(
-    userId: string,
-    id: string,
-  ): Promise<PlantWithStrainSeedHarvestLogs | null> {
+  findByIdWithAllLogs(userId: string, id: string): Promise<PlantWithStrainSeedHarvestLogs | null> {
     return this.prisma.plant.findUnique({
       where: { id, userId, active: true },
       include: {
@@ -177,7 +198,13 @@ async update(
         harvest: true,
         growthLogs: {
           orderBy: { date: 'desc' },
-          take: 1,
+          include: {
+            measurementLog: true,
+            nutrientLog: true,
+            pestLog: true,
+            trainingLog: true,
+            treatmentLog: true,
+          },
         },
       },
     })
