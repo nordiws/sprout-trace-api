@@ -1,5 +1,8 @@
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
-import { PlantGrowthLogBaseDTO } from './plant-growth-log-base.dto'
+import {
+  PlantGrowthLogBaseDTO,
+  CreateInputOptions,
+} from './plant-growth-log-base.dto' // This import now works
 import { PlantGrowthLogType, Prisma } from '@prisma/client'
 
 export class MeasurementGrowthLogDTO
@@ -18,11 +21,11 @@ export class MeasurementGrowthLogDTO
     ec?: string
   }
 
-  toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput { // Already correct, no change needed here
     this.assertType('MEASUREMENT')
 
     return {
-      ...this.baseCreateInput(plantId),
+      ...this.baseCreateInput(options), // Already correct, no change needed here
       measurementLog: {
         create: {
           ...this.measurementLog,

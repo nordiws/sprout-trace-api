@@ -3,7 +3,10 @@ import {
   PlantGrowthLogType,
   Prisma,
 } from '@prisma/client'
-import { PlantGrowthLogBaseDTO } from './plant-growth-log-base.dto'
+import {
+  CreateInputOptions,
+  PlantGrowthLogBaseDTO,
+} from './plant-growth-log-base.dto'
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
 
 export class NutrientGrowthLogDTO
@@ -20,11 +23,11 @@ export class NutrientGrowthLogDTO
     runoffObserved?: boolean
   }
 
-  toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput {
     this.assertType(PlantGrowthLogType.NUTRIENTS)
 
     return {
-      ...this.baseCreateInput(plantId),
+      ...this.baseCreateInput(options),
       nutrientLog: {
         create: {
           ...this.nutrientLog,

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common'
+import { Injectable, NotFoundException } from '@nestjs/common'
 import { PlantsRepository } from './repository/plants.repository'
 import { PlantDetailsDTO } from './dto/plant-details.dto'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
@@ -32,7 +32,7 @@ export class PlantsService {
   async findOne(userId: string, id: string): Promise<PlantDetailsDTO> {
     const response = await this.plantsRepository.findByIdWithAllLogs(userId, id)
     if (!response) {
-      throw new Error('Plant not found')
+      throw new NotFoundException('Plant not found')
     }
     return PlantDetailsDTO.fromEntity(response)
   }
@@ -58,16 +58,16 @@ export class PlantsService {
     plantId: string,
     dto: PlantGrowthLogBaseDTO,
   ) {
-    await this.getPlant(userId, plantId)
+    const plant = await this.getPlant(userId, plantId)
     return this.growthLogRepository.addGrowthLog(
-      dto.toPrismaCreateInput(plantId),
+      dto.toPrismaCreateInput({ plantId, harvestId: plant.harvestId }),
     )
   }
 
   private async getPlant(userId: string, id: string) {
     const plant = await this.plantsRepository.findOne(userId, id)
     if (!plant) {
-      throw new Error('Plant not found')
+      throw new NotFoundException('Plant not found')
     }
     return plant
   }

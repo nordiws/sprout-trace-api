@@ -60,6 +60,6 @@ export class PlantsController {
     @Body() dto: CreatePlantGrowthLogDTO,
   ) {
     const domainDto = PlantGrowthLogDTOFactory.createFromDTO(dto)
-    return this.plantsService.addGrowthLog(user.id, plantId, domainDto)
+    return this.plantsService.addGrowthLog(user.id, plantId, domainDto) // No change needed here
   }
 }

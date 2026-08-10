@@ -4,7 +4,10 @@ import {
   PestType,
   PlantGrowthLogType,
 } from '@prisma/client'
-import { PlantGrowthLogBaseDTO } from './plant-growth-log-base.dto'
+import {
+  CreateInputOptions,
+  PlantGrowthLogBaseDTO,
+} from './plant-growth-log-base.dto'
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
 
 export class PestGrowthLogDTO
@@ -20,11 +23,11 @@ export class PestGrowthLogDTO
     resolved?: boolean
   }
 
-  toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput {
     this.assertType(PlantGrowthLogType.PEST_ISSUE)
 
     return {
-      ...this.baseCreateInput(plantId),
+      ...this.baseCreateInput(options),
       pestLog: {
         create: {
           ...this.pestLog,

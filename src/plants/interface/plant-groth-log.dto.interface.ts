@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client'
+import { CreateInputOptions } from '../dto/plant-growth-log-base.dto'
 
 export interface IPlantGrowthLogDTO {
-  toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput
+  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput
 }

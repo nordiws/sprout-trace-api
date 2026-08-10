@@ -1,5 +1,8 @@
 import { PlantGrowthLogType, Prisma, TreatmentType } from '@prisma/client'
-import { PlantGrowthLogBaseDTO } from './plant-growth-log-base.dto'
+import {
+  CreateInputOptions,
+  PlantGrowthLogBaseDTO,
+} from './plant-growth-log-base.dto'
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
 
 export class TreatmentGrowthLogDTO
@@ -14,11 +17,11 @@ export class TreatmentGrowthLogDTO
     appliedBy?: string
   }
 
-  toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput {
     this.assertType(PlantGrowthLogType.SPECIAL_TREATMENT)
 
     return {
-      ...this.baseCreateInput(plantId),
+      ...this.baseCreateInput(options),
       treatmentLog: {
         create: this.treatmentLog,
       },

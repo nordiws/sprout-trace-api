@@ -4,7 +4,10 @@ import {
   TrainingTechnique,
   Prisma,
 } from '@prisma/client'
-import { PlantGrowthLogBaseDTO } from './plant-growth-log-base.dto'
+import {
+  CreateInputOptions,
+  PlantGrowthLogBaseDTO,
+} from './plant-growth-log-base.dto'
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
 
 export class TrainingGrowthLogDTO
@@ -17,11 +20,11 @@ export class TrainingGrowthLogDTO
     description?: string
   }
 
-  toPrismaCreateInput(plantId: string): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput {
     this.assertType(PlantGrowthLogType.TRAINING)
 
     return {
-      ...this.baseCreateInput(plantId),
+      ...this.baseCreateInput(options),
       trainingLog: {
         create: {
           ...this.trainingLog,

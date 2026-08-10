@@ -127,6 +127,7 @@ model Harvest {
   active            Boolean           @default(true)
   user              User              @relation(fields: [userId], references: [id])
   timeline          HarvestTimeline[]
+  growthLogs        PlantGrowthLog[]
   plants            Plant[]
 
   @@index([code])
@@ -198,16 +199,19 @@ model PlantGrowthLog {
   type         PlantGrowthLogType
   phase        PlantPhase
   notes        String?
-  plantId      String
+  plantId      String?
+  harvestId    String
   createdAt    DateTime           @default(now())
   measurementLog  GrowthMeasurementLog?
   nutrientLog  NutrientLog?
   pestLog      PestLog?
-  plant        Plant              @relation(fields: [plantId], references: [id])
+  plant        Plant?             @relation(fields: [plantId], references: [id])
+  harvest      Harvest            @relation(fields: [harvestId], references: [id])
   trainingLog  TrainingLog?
   treatmentLog TreatmentLog?
 
   @@index([plantId])
+  @@index([harvestId])
   @@index([type])
   @@index([date])
 }
