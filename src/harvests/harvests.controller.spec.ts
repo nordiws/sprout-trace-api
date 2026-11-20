@@ -2,11 +2,13 @@ import { randomUUID } from 'crypto'
 import { Test } from '@nestjs/testing'
 import { HarvestsController } from './harvests.controller'
 import { HarvestsService } from './harvests.service'
+import { PlantsService } from 'src/plants/plants.service'
 import type { CurrentUserContext } from 'src/auth/types/auth.type'
 import type { HarvestFiltersDTO } from './dto/harvest-filter.dto'
 import type { CreateHarvestDTO } from './dto/create-harvest.dto'
 import type { UpdateHarvestDTO } from './dto/update-harvest.dto'
 import type { CreateHarvestTimelineDTO } from './dto/create-harvest-timeline.dto'
+import type { HarvestDetailsQueryDTO } from './dto/harvest-details-query.dto'
 import { HarvestStatus } from '@prisma/client'
 
 /**
@@ -21,6 +23,7 @@ jest.mock('src/auth/decorators/current-user.decorator', () => ({
 describe('HarvestsController', () => {
   let controller: HarvestsController
   let service: jest.Mocked<HarvestsService>
+  let plantsService: jest.Mocked<PlantsService>
 
   const userId = randomUUID()
   const harvestId = randomUUID()
@@ -41,6 +44,11 @@ describe('HarvestsController', () => {
       addTimelineEvent: jest.fn(),
     } as any
 
+    const mockPlantsService = {
+      addHarvestGrowthLog: jest.fn(),
+      findHarvestGrowthLogs: jest.fn(),
+    }
+
     const module = await Test.createTestingModule({
       controllers: [HarvestsController],
       providers: [
@@ -48,11 +56,16 @@ describe('HarvestsController', () => {
           provide: HarvestsService,
           useValue: mockService,
         },
+        {
+          provide: PlantsService,
+          useValue: mockPlantsService,
+        },
       ],
     }).compile()
 
     controller = module.get(HarvestsController)
     service = module.get(HarvestsService)
+    plantsService = module.get(PlantsService)
   })
 
   it('should be defined', () => {
@@ -75,14 +88,21 @@ describe('HarvestsController', () => {
     expect(result).toEqual(expectedResult)
   })
 
-  it('should call findOne with user id and harvest id', async () => {
+  it('should call findOne with user id, harvest id and pagination filters', async () => {
     const expectedResult = { id: harvestId }
+    const filters: HarvestDetailsQueryDTO = {
+      plantsPage: 2,
+      plantsLimit: 5,
+      timelinePage: 1,
+      timelineLimit: 25,
+      timelineFrom: '2026-01-01T00:00:00.000Z',
+    }
 
     service.findOne.mockResolvedValue(expectedResult as any)
 
-    const result = await controller.findOne(user, harvestId)
+    const result = await controller.findOne(user, harvestId, filters)
 
-    expect(service.findOne).toHaveBeenCalledWith(userId, harvestId)
+    expect(service.findOne).toHaveBeenCalledWith(userId, harvestId, filters)
     expect(result).toEqual(expectedResult)
   })
 
@@ -140,6 +160,46 @@ describe('HarvestsController', () => {
       userId,
       harvestId,
       dto,
+    )
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should add a harvest-level growth log', async () => {
+    const plantId = randomUUID()
+    const dto = {
+      date: '2026-01-01T00:00:00.000Z',
+      type: 'MEASUREMENT',
+      phase: 'VEGETATIVE',
+      plantId,
+      measurementLog: { heightCm: 20 },
+    } as any
+    const expectedResult = { id: randomUUID() }
+
+    plantsService.addHarvestGrowthLog.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.addGrowthLog(user, harvestId, dto)
+
+    expect(plantsService.addHarvestGrowthLog).toHaveBeenCalledWith(
+      userId,
+      harvestId,
+      plantId,
+      expect.objectContaining({ date: dto.date }),
+    )
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should list harvest-level growth logs', async () => {
+    const filters = { page: 1, limit: 10 } as any
+    const expectedResult = { data: [], pagination: {} }
+
+    plantsService.findHarvestGrowthLogs.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.findGrowthLogs(user, harvestId, filters)
+
+    expect(plantsService.findHarvestGrowthLogs).toHaveBeenCalledWith(
+      userId,
+      harvestId,
+      filters,
     )
     expect(result).toEqual(expectedResult)
   })

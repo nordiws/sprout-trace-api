@@ -1,12 +1,14 @@
-import { Harvest, HarvestTimeline, Plant } from '@prisma/client'
+import { Harvest, HarvestTimeline } from '@prisma/client'
 import { PlantWithStrain } from 'src/plants/repository/plants.repository.types'
 
-export type HarvestWithPlantsTimeline = Harvest & {
-  plants: Plant[]
-  timeline: HarvestTimeline[]
+export type HarvestWithPlants = Harvest & {
+  plants: PlantWithStrain[]
 }
 
-export type HarvestWithPlantsStrainsTimeline = Harvest & {
-  plants: PlantWithStrain[]
+export type HarvestWithPlantsStrainsTimeline = HarvestWithPlants & {
   timeline: HarvestTimeline[]
+  _count?: {
+    plants: number
+    timeline: number
+  }
 }

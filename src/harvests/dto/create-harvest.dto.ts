@@ -4,12 +4,21 @@ import {
   Prisma,
   QualityGrade,
 } from '@prisma/client'
-import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator'
+import {
+  IsDateString,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator'
+import { Type } from 'class-transformer'
+import { ApiProperty } from '@nestjs/swagger'
 import { EntityCodePrefix } from 'src/common/enums/entity-code-prefix.enum'
 import { generateCode } from 'src/common/utils/string.util'
 
 export class CreateHarvestDTO {
-
   @IsString()
   name: string
 
@@ -20,9 +29,11 @@ export class CreateHarvestDTO {
   @IsDateString()
   endDate?: string
 
+  @ApiProperty({ enum: HarvestStatus })
   @IsEnum(HarvestStatus)
   status: HarvestStatus
 
+  @ApiProperty({ enum: HarvestType })
   @IsEnum(HarvestType)
   harvestType: HarvestType
 
@@ -47,30 +58,44 @@ export class CreateHarvestDTO {
   @IsString()
   curingMethod?: string
 
+  @ApiProperty({ enum: QualityGrade, required: false })
   @IsOptional()
   @IsEnum(QualityGrade)
   qualityGrade?: QualityGrade
 
   // Environment
   @IsOptional()
-  @IsString()
-  dryingTemperature?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(-50)
+  @Max(100)
+  dryingTemperature?: number
 
   @IsOptional()
-  @IsString()
-  dryingHumidity?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  dryingHumidity?: number
 
   @IsOptional()
-  @IsString()
-  moistureContent?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  moistureContent?: number
 
   @IsOptional()
-  @IsString()
-  trimLoss?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  trimLoss?: number
 
   @IsOptional()
-  @IsString()
-  totalYield?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  totalYield?: number
 
   toEntity(userId: string): Prisma.HarvestCreateInput {
     return {
@@ -90,10 +115,7 @@ export class CreateHarvestDTO {
       dryingHumidity: this.dryingHumidity ?? null,
       moistureContent: this.moistureContent ?? null,
       trimLoss: this.trimLoss ?? null,
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      active: true,
-      totalYield: this.totalYield ?? '0 Kg',
+      totalYield: this.totalYield ?? null,
       user: { connect: { id: userId } },
     }
   }

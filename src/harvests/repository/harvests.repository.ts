@@ -3,7 +3,24 @@ import { IHarvestsRepository } from '../interface/harvests-repository.interface'
 import { Harvest, Prisma } from '@prisma/client'
 import { PrismaService } from 'src/prisma/prisma.service'
 import { HarvestFiltersDTO } from '../dto/harvest-filter.dto'
-import { HarvestWithPlantsStrainsTimeline, HarvestWithPlantsTimeline} from './harvests.repository.types'
+import {
+  HarvestWithPlants,
+  HarvestWithPlantsStrainsTimeline,
+} from './harvests.repository.types'
+import {
+  DEFAULT_HARVEST_PLANTS_LIMIT,
+  DEFAULT_HARVEST_TIMELINE_LIMIT,
+  HarvestDetailsQueryDTO,
+} from '../dto/harvest-details-query.dto'
+
+const harvestPlantInclude = {
+  seed: {
+    include: {
+      strain: true,
+    },
+  },
+  harvest: true,
+} as const
 
 @Injectable()
 export class HarvestsRepository implements IHarvestsRepository {
@@ -12,7 +29,7 @@ export class HarvestsRepository implements IHarvestsRepository {
   async findAll(
     userId: string,
     filters: HarvestFiltersDTO,
-  ): Promise<{ data: HarvestWithPlantsStrainsTimeline[]; total: number }> {
+  ): Promise<{ data: HarvestWithPlants[]; total: number }> {
     const { page = 1, limit = 10, status, harvestType, search } = filters
 
     const where: Prisma.HarvestWhereInput = {
@@ -48,12 +65,7 @@ export class HarvestsRepository implements IHarvestsRepository {
         include: {
           plants: {
             where: { active: true },
-            include: {
-              strain: true,
-            },
-          },
-          timeline: { 
-            orderBy: { date: 'asc' },
+            include: harvestPlantInclude,
           },
         },
         skip: (page - 1) * limit,
@@ -77,63 +89,52 @@ export class HarvestsRepository implements IHarvestsRepository {
     })
   }
 
-  findByIdWithPlantsStrainsTimeline(userId: string, id: string): Promise<HarvestWithPlantsStrainsTimeline | null> {
+  findByIdWithPlantsStrainsTimeline(
+    userId: string,
+    id: string,
+    filters: HarvestDetailsQueryDTO = {},
+  ): Promise<HarvestWithPlantsStrainsTimeline | null> {
     return this.prisma.harvest.findFirst({
       where: {
         id,
         userId,
         active: true,
       },
-      include: {
-        plants: {
-          where: { active: true },
-          include: {
-            strain: true,
-          },
-        },
-      
-        timeline: { 
-          orderBy: { date: 'asc' },
-          },
-      },
+      include: this.detailsInclude(filters),
     })
   }
 
-  create(data: Prisma.HarvestCreateInput): Promise<HarvestWithPlantsStrainsTimeline> {
+  async getPlantYieldTotal(
+    userId: string,
+    harvestId: string,
+  ): Promise<number | null> {
+    const result = await this.prisma.plant.aggregate({
+      where: { userId, harvestId, active: true },
+      _sum: { dryWeight: true },
+    })
+
+    return result._sum.dryWeight?.toNumber() ?? null
+  }
+
+  create(
+    data: Prisma.HarvestCreateInput,
+  ): Promise<HarvestWithPlantsStrainsTimeline> {
     return this.prisma.harvest.create({
       data,
-      include: {
-        plants: {
-          where: { active: true },
-          include: {
-            strain: true,
-          },
-        },
-        timeline: { 
-          orderBy: { date: 'asc' },
-          },
-      },
+      include: this.detailsInclude(),
     })
   }
 
-  update(id: string, data: Prisma.HarvestUpdateInput): Promise<HarvestWithPlantsStrainsTimeline> {
-    return this.prisma.harvest.update(
-      {
-        where: { id, active: true },
-        data,
-        include: {
-          plants: {
-            where: { active: true },
-            include: {
-              strain: true,
-            },
-          },
-          timeline: { 
-            orderBy: { date: 'asc' },
-            },
-        },
-      }
-    )
+  update(
+    userId: string,
+    id: string,
+    data: Prisma.HarvestUpdateInput,
+  ): Promise<HarvestWithPlantsStrainsTimeline> {
+    return this.prisma.harvest.update({
+      where: { id, userId, active: true },
+      data,
+      include: this.detailsInclude(),
+    })
   }
 
   async softDelete(userId: string, id: string): Promise<void> {
@@ -141,5 +142,53 @@ export class HarvestsRepository implements IHarvestsRepository {
       where: { id, userId, active: true },
       data: { active: false },
     })
+  }
+
+  async hasActiveDependents(userId: string, id: string): Promise<boolean> {
+    const plants = await this.prisma.plant.count({
+      where: { userId, harvestId: id, active: true },
+    })
+
+    return plants > 0
+  }
+
+  private detailsInclude(filters: HarvestDetailsQueryDTO = {}) {
+    const {
+      plantsPage = 1,
+      plantsLimit = DEFAULT_HARVEST_PLANTS_LIMIT,
+      timelinePage = 1,
+      timelineLimit = DEFAULT_HARVEST_TIMELINE_LIMIT,
+      timelineFrom,
+      timelineTo,
+    } = filters
+
+    const dateFilter: Prisma.DateTimeFilter = {
+      ...(timelineFrom && { gte: new Date(timelineFrom) }),
+      ...(timelineTo && { lte: new Date(timelineTo) }),
+    }
+    const timelineWhere: Prisma.HarvestTimelineWhereInput =
+      Object.keys(dateFilter).length > 0 ? { date: dateFilter } : {}
+
+    return {
+      plants: {
+        where: { active: true },
+        include: harvestPlantInclude,
+        orderBy: { createdAt: 'desc' },
+        skip: (plantsPage - 1) * plantsLimit,
+        take: plantsLimit,
+      },
+      timeline: {
+        where: timelineWhere,
+        orderBy: { date: 'asc' },
+        skip: (timelinePage - 1) * timelineLimit,
+        take: timelineLimit,
+      },
+      _count: {
+        select: {
+          plants: { where: { active: true } },
+          timeline: { where: timelineWhere },
+        },
+      },
+    } satisfies Prisma.HarvestInclude
   }
 }

@@ -8,7 +8,42 @@ type PrismaMock = {
     create: jest.Mock
     update: jest.Mock
   }
+  plant: {
+    count: jest.Mock
+    aggregate: jest.Mock
+  }
   $transaction: jest.Mock
+}
+
+const plantInclude = {
+  seed: {
+    include: {
+      strain: true,
+    },
+  },
+  harvest: true,
+}
+
+const detailsInclude = {
+  plants: {
+    where: { active: true },
+    include: plantInclude,
+    orderBy: { createdAt: 'desc' },
+    skip: 0,
+    take: 10,
+  },
+  timeline: {
+    where: {},
+    orderBy: { date: 'asc' },
+    skip: 0,
+    take: 10,
+  },
+  _count: {
+    select: {
+      plants: { where: { active: true } },
+      timeline: { where: {} },
+    },
+  },
 }
 
 describe('HarvestsRepository', () => {
@@ -24,6 +59,10 @@ describe('HarvestsRepository', () => {
         create: jest.fn(),
         update: jest.fn(),
       },
+      plant: {
+        count: jest.fn(),
+        aggregate: jest.fn(),
+      },
       $transaction: jest.fn(),
     }
 
@@ -31,7 +70,7 @@ describe('HarvestsRepository', () => {
   })
 
   describe('findAll', () => {
-    it('should query with default pagination', async () => {
+    it('should query with default pagination and no timeline', async () => {
       prisma.$transaction.mockResolvedValue([5, [{ id: 'h1' }]] as any)
 
       const result = await repo.findAll('user-1', {} as any)
@@ -54,8 +93,19 @@ describe('HarvestsRepository', () => {
             where: { userId: 'user-1', active: true },
             skip: 0,
             take: 10,
+            include: {
+              plants: {
+                where: { active: true },
+                include: plantInclude,
+              },
+            },
           }),
         ),
+      )
+      expect(findCall).not.toEqual(
+        expect.objectContaining({
+          include: expect.objectContaining({ timeline: expect.anything() }),
+        }),
       )
 
       expect(result).toEqual({
@@ -121,8 +171,97 @@ describe('HarvestsRepository', () => {
     })
   })
 
+  describe('getPlantYieldTotal', () => {
+    it('should sum active plant dry weights', async () => {
+      prisma.plant.aggregate.mockResolvedValue({
+        _sum: { dryWeight: { toNumber: () => 123.45 } },
+      })
+
+      const result = await repo.getPlantYieldTotal('user-1', 'h1')
+
+      expect(prisma.plant.aggregate).toHaveBeenCalledWith({
+        where: { userId: 'user-1', harvestId: 'h1', active: true },
+        _sum: { dryWeight: true },
+      })
+      expect(result).toBe(123.45)
+    })
+
+    it('should return null when no plant has a dry weight', async () => {
+      prisma.plant.aggregate.mockResolvedValue({
+        _sum: { dryWeight: null },
+      })
+
+      const result = await repo.getPlantYieldTotal('user-1', 'h1')
+
+      expect(result).toBeNull()
+    })
+  })
+
+  describe('findByIdWithPlantsStrainsTimeline', () => {
+    it('should bound nested collections and include totals', async () => {
+      prisma.harvest.findFirst.mockResolvedValue({ id: 'h1' } as any)
+
+      const result = await repo.findByIdWithPlantsStrainsTimeline(
+        'user-1',
+        'h1',
+      )
+
+      expect(prisma.harvest.findFirst).toHaveBeenCalledWith({
+        where: {
+          id: 'h1',
+          userId: 'user-1',
+          active: true,
+        },
+        include: detailsInclude,
+      })
+      expect(result).toEqual({ id: 'h1' })
+    })
+
+    it('should apply nested pagination and timeline date filters', async () => {
+      prisma.harvest.findFirst.mockResolvedValue({ id: 'h1' } as any)
+
+      await repo.findByIdWithPlantsStrainsTimeline('user-1', 'h1', {
+        plantsPage: 2,
+        plantsLimit: 20,
+        timelinePage: 3,
+        timelineLimit: 5,
+        timelineFrom: '2026-01-01T00:00:00.000Z',
+        timelineTo: '2026-02-01T00:00:00.000Z',
+      })
+
+      const timelineWhere = {
+        date: {
+          gte: new Date('2026-01-01T00:00:00.000Z'),
+          lte: new Date('2026-02-01T00:00:00.000Z'),
+        },
+      }
+
+      expect(prisma.harvest.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({
+            plants: expect.objectContaining({
+              skip: 20,
+              take: 20,
+            }),
+            timeline: expect.objectContaining({
+              where: timelineWhere,
+              skip: 10,
+              take: 5,
+            }),
+            _count: {
+              select: {
+                plants: { where: { active: true } },
+                timeline: { where: timelineWhere },
+              },
+            },
+          }),
+        }),
+      )
+    })
+  })
+
   describe('create', () => {
-    it('should create harvest', async () => {
+    it('should create harvest with bounded details', async () => {
       const data = { name: 'harvest' } as any
       prisma.harvest.create.mockResolvedValue({ id: 'h1' } as any)
 
@@ -130,42 +269,24 @@ describe('HarvestsRepository', () => {
 
       expect(prisma.harvest.create).toHaveBeenCalledWith({
         data,
-        include: {
-          plants: {
-            where: { active: true },
-            include: { strain: true },
-          },
-          timeline: {
-            orderBy: {
-              date: 'asc',
-            },
-          },
-        },
+        include: detailsInclude,
       })
       expect(result).toEqual({ id: 'h1' })
     })
   })
 
   describe('update', () => {
-    it('should update harvest', async () => {
+    it('should update harvest with bounded details', async () => {
       prisma.harvest.update.mockResolvedValue({ id: 'h1' } as any)
 
-      const result = await repo.update('h1', { name: 'updated' } as any)
+      const result = await repo.update('user-1', 'h1', {
+        name: 'updated',
+      } as any)
 
       expect(prisma.harvest.update).toHaveBeenCalledWith({
-        where: { id: 'h1', active: true },
+        where: { id: 'h1', userId: 'user-1', active: true },
         data: { name: 'updated' },
-        include: {
-          plants: {
-            where: { active: true },
-            include: { strain: true },
-          },
-          timeline: {
-            orderBy: {
-              date: 'asc',
-            },
-          },
-        },
+        include: detailsInclude,
       })
 
       expect(result).toEqual({ id: 'h1' })
@@ -182,6 +303,27 @@ describe('HarvestsRepository', () => {
         where: { id: 'h1', userId: 'user-1', active: true },
         data: { active: false },
       })
+    })
+  })
+
+  describe('hasActiveDependents', () => {
+    it('should return true when active plants exist', async () => {
+      prisma.plant.count.mockResolvedValue(1)
+
+      const result = await repo.hasActiveDependents('user-1', 'h1')
+
+      expect(prisma.plant.count).toHaveBeenCalledWith({
+        where: { userId: 'user-1', harvestId: 'h1', active: true },
+      })
+      expect(result).toBe(true)
+    })
+
+    it('should return false when no active plants exist', async () => {
+      prisma.plant.count.mockResolvedValue(0)
+
+      const result = await repo.hasActiveDependents('user-1', 'h1')
+
+      expect(result).toBe(false)
     })
   })
 })

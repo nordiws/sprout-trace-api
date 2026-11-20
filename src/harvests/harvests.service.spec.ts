@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto'
 import { Test } from '@nestjs/testing'
-import { NotFoundException } from '@nestjs/common'
+import { ConflictException, NotFoundException } from '@nestjs/common'
 import { HarvestsService } from './harvests.service'
 import { HarvestsRepository } from './repository/harvests.repository'
 import { HarvestTimelineRepository } from './repository/harvests-timeline.repository'
@@ -20,6 +20,7 @@ describe('HarvestsService', () => {
   const userId = randomUUID()
   const harvestId = randomUUID()
   const timelineId = randomUUID()
+  const timelineDateIso = '2026-01-01T00:00:00.000Z'
 
   const harvestEntity: Harvest = {
     id: harvestId,
@@ -27,6 +28,10 @@ describe('HarvestsService', () => {
     name: 'Harvest 2025',
     active: true,
     startDate: new Date('2025-01-01'),
+    endDate: new Date('2025-02-01'),
+    status: 'CURING',
+    harvestType: 'INDOOR',
+    totalYield: null,
     createdAt: new Date(),
     updatedAt: new Date(),
   } as Harvest
@@ -47,9 +52,11 @@ describe('HarvestsService', () => {
             findAll: jest.fn(),
             findByIdWithPlantsStrainsTimeline: jest.fn(),
             findOne: jest.fn(),
+            getPlantYieldTotal: jest.fn(),
             create: jest.fn(),
             update: jest.fn(),
             softDelete: jest.fn<Promise<void>, [string, string]>(),
+            hasActiveDependents: jest.fn(),
           },
         },
         {
@@ -82,6 +89,7 @@ describe('HarvestsService', () => {
 
       expect(harvestsRepository.findAll).toHaveBeenCalledWith(userId, filters)
       expect(result.data).toHaveLength(1)
+      expect(result.data[0].endDate).toBe(harvestEntity.endDate?.toISOString())
       expect(result.pagination).toEqual(
         PaginationDTO.mapper(filters.page, filters.limit, 1),
       )
@@ -93,13 +101,49 @@ describe('HarvestsService', () => {
       harvestsRepository.findByIdWithPlantsStrainsTimeline.mockResolvedValue(
         harvestWithPlantsEntity,
       )
+      harvestsRepository.getPlantYieldTotal.mockResolvedValue(null)
 
       const result = await service.findOne(userId, harvestId)
 
       expect(
         harvestsRepository.findByIdWithPlantsStrainsTimeline,
-      ).toHaveBeenCalledWith(userId, harvestId)
+      ).toHaveBeenCalledWith(userId, harvestId, {})
+      expect(harvestsRepository.getPlantYieldTotal).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+      )
       expect(result.id).toBe(harvestId)
+      expect(result.plantsPagination).toEqual(PaginationDTO.mapper(1, 10, 0))
+      expect(result.timelinePagination).toEqual(PaginationDTO.mapper(1, 10, 0))
+    })
+
+    it('should apply nested pagination and timeline filters', async () => {
+      harvestsRepository.findByIdWithPlantsStrainsTimeline.mockResolvedValue({
+        ...harvestWithPlantsEntity,
+        _count: { plants: 12, timeline: 30 },
+      })
+      harvestsRepository.getPlantYieldTotal.mockResolvedValue(250.5)
+
+      const result = await service.findOne(userId, harvestId, {
+        plantsPage: 2,
+        plantsLimit: 5,
+        timelinePage: 3,
+        timelineLimit: 10,
+        timelineFrom: timelineDateIso,
+      })
+
+      expect(
+        harvestsRepository.findByIdWithPlantsStrainsTimeline,
+      ).toHaveBeenCalledWith(userId, harvestId, {
+        plantsPage: 2,
+        plantsLimit: 5,
+        timelinePage: 3,
+        timelineLimit: 10,
+        timelineFrom: timelineDateIso,
+      })
+      expect(result.plantsPagination).toEqual(PaginationDTO.mapper(2, 5, 12))
+      expect(result.timelinePagination).toEqual(PaginationDTO.mapper(3, 10, 30))
+      expect(result.plantYieldTotal).toBe(250.5)
     })
 
     it('should throw NotFoundException when harvest does not exist', async () => {
@@ -133,46 +177,64 @@ describe('HarvestsService', () => {
   })
 
   describe('update', () => {
-    it('should update harvest after existence check', async () => {
+    it('should update harvest after lightweight existence check', async () => {
       const name = 'Updated Harvest'
       const dto: UpdateHarvestDTO = {
         name: name,
       } as any
 
-      harvestsRepository.findByIdWithPlantsStrainsTimeline.mockResolvedValue(
-        harvestWithPlantsEntity,
-      )
+      harvestsRepository.findOne.mockResolvedValue(harvestEntity)
       harvestsRepository.update.mockResolvedValue({
         ...harvestWithPlantsEntity,
         name: name,
       })
+      harvestsRepository.getPlantYieldTotal.mockResolvedValue(null)
 
       const result = await service.update(userId, harvestId, dto)
 
+      expect(harvestsRepository.findOne).toHaveBeenCalledWith(userId, harvestId)
       expect(
         harvestsRepository.findByIdWithPlantsStrainsTimeline,
-      ).toHaveBeenCalledWith(userId, harvestId)
-      expect(harvestsRepository.update).toHaveBeenCalledWith(harvestId, dto)
+      ).not.toHaveBeenCalled()
+      expect(harvestsRepository.update).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+        dto,
+      )
       expect(result.name).toBe(name)
     })
   })
 
   describe('softDelete', () => {
-    it('should soft delete harvest after existence check', async () => {
-      harvestsRepository.findByIdWithPlantsStrainsTimeline.mockResolvedValue(
-        harvestWithPlantsEntity,
-      )
+    it('should soft delete harvest after lightweight existence check', async () => {
+      harvestsRepository.findOne.mockResolvedValue(harvestEntity)
+      harvestsRepository.hasActiveDependents.mockResolvedValue(false)
       harvestsRepository.softDelete.mockResolvedValue(undefined)
 
       await service.softDelete(userId, harvestId)
 
+      expect(harvestsRepository.findOne).toHaveBeenCalledWith(userId, harvestId)
       expect(
         harvestsRepository.findByIdWithPlantsStrainsTimeline,
-      ).toHaveBeenCalledWith(userId, harvestId)
+      ).not.toHaveBeenCalled()
+      expect(harvestsRepository.hasActiveDependents).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+      )
       expect(harvestsRepository.softDelete).toHaveBeenCalledWith(
         userId,
         harvestId,
       )
+    })
+
+    it('should reject deletion when active plants exist', async () => {
+      harvestsRepository.findOne.mockResolvedValue(harvestEntity)
+      harvestsRepository.hasActiveDependents.mockResolvedValue(true)
+
+      await expect(service.softDelete(userId, harvestId)).rejects.toThrow(
+        ConflictException,
+      )
+      expect(harvestsRepository.softDelete).not.toHaveBeenCalled()
     })
   })
 
@@ -185,18 +247,22 @@ describe('HarvestsService', () => {
         }),
       } as any
 
-      harvestsRepository.findByIdWithPlantsStrainsTimeline.mockResolvedValue(
-        harvestWithPlantsEntity,
-      )
+      harvestsRepository.findOne.mockResolvedValue(harvestEntity)
       harvestTimelineRepository.addEvent.mockResolvedValue({
         id: timelineId,
+        date: new Date(timelineDateIso),
+        event: 'SEED_PLANTED',
+        description: 'Planted seeds',
+        harvestId,
+        createdAt: new Date(timelineDateIso),
       } as any)
 
       const result = await service.addTimelineEvent(userId, harvestId, dto)
 
+      expect(harvestsRepository.findOne).toHaveBeenCalledWith(userId, harvestId)
       expect(
         harvestsRepository.findByIdWithPlantsStrainsTimeline,
-      ).toHaveBeenCalledWith(userId, harvestId)
+      ).not.toHaveBeenCalled()
       expect(dto.toEntity).toHaveBeenCalledWith(harvestId)
       expect(harvestTimelineRepository.addEvent).toHaveBeenCalled()
       expect(result.id).toBe(timelineId)

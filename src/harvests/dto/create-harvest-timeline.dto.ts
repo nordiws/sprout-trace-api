@@ -1,10 +1,12 @@
 import { HarvestTimelineEvent, Prisma } from '@prisma/client'
+import { ApiProperty } from '@nestjs/swagger'
 import { IsDateString, IsEnum, IsOptional, IsString } from 'class-validator'
 
 export class CreateHarvestTimelineDTO {
   @IsDateString()
   date: string
 
+  @ApiProperty({ enum: HarvestTimelineEvent })
   @IsEnum(HarvestTimelineEvent)
   event: HarvestTimelineEvent
 

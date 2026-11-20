@@ -1,27 +1,44 @@
-import {
-  Harvest,
-  HarvestTimeline,
-  QualityGrade,
-} from '@prisma/client'
+import { QualityGrade } from '@prisma/client'
+import { ApiProperty } from '@nestjs/swagger'
 import { HarvestDTO } from './harvest.dto'
-import { HarvestWithPlantsTimeline, HarvestWithPlantsStrainsTimeline } from '../repository/harvests.repository.types'
+import { HarvestWithPlantsStrainsTimeline } from '../repository/harvests.repository.types'
 import { PlantDTO } from 'src/plants/dto/plant.dto'
+import { HarvestTimelineDTO } from './harvest-timeline.dto'
+import { PaginationDTO } from 'src/common/dto/pagination.dto'
 
 export class HarvestDetailsDTO extends HarvestDTO {
   harvestMethod?: string
   dryingMethod?: string
   dryingLocation?: string
   curingMethod?: string
+  @ApiProperty({ enum: QualityGrade, required: false })
   qualityGrade?: QualityGrade
-  dryingTemperature?: string
-  dryingHumidity?: string
-  moistureContent?: string
-  trimLoss?: string
+  dryingTemperature?: number
+  dryingHumidity?: number
+  moistureContent?: number
+  trimLoss?: number
+  plantYieldTotal?: number
+  yieldDifference?: number
   createdAt: string
   updatedAt: string
-  timeline: HarvestTimeline[]
+  timeline: HarvestTimelineDTO[]
+  plantsPagination?: PaginationDTO
+  timelinePagination?: PaginationDTO
 
-  static fromHarvestWithPlantsStrainsTimeline(entity: HarvestWithPlantsStrainsTimeline): HarvestDetailsDTO {
+  static fromHarvestWithPlantsStrainsTimeline(
+    entity: HarvestWithPlantsStrainsTimeline,
+    pagination: {
+      plants?: PaginationDTO
+      timeline?: PaginationDTO
+    } = {},
+    plantYieldTotal: number | null = null,
+  ): HarvestDetailsDTO {
+    const totalYield = entity.totalYield?.toNumber()
+    const yieldDifference =
+      totalYield != null && plantYieldTotal != null
+        ? Number((totalYield - plantYieldTotal).toFixed(2))
+        : undefined
+
     return {
       id: entity.id,
       code: entity.code,
@@ -31,7 +48,7 @@ export class HarvestDetailsDTO extends HarvestDTO {
       status: entity.status,
       harvestType: entity.harvestType,
       notes: entity.notes ?? undefined,
-      totalYield: entity.totalYield ?? undefined,
+      totalYield,
       plants: entity.plants.map((plant) => PlantDTO.fromPlantWithStrain(plant)),
 
       harvestMethod: entity.harvestMethod ?? undefined,
@@ -40,15 +57,21 @@ export class HarvestDetailsDTO extends HarvestDTO {
       curingMethod: entity.curingMethod ?? undefined,
       qualityGrade: entity.qualityGrade ?? undefined,
 
-      dryingTemperature: entity.dryingTemperature ?? undefined,
-      dryingHumidity: entity.dryingHumidity ?? undefined,
-      moistureContent: entity.moistureContent ?? undefined,
-      trimLoss: entity.trimLoss ?? undefined,
+      dryingTemperature: entity.dryingTemperature?.toNumber(),
+      dryingHumidity: entity.dryingHumidity?.toNumber(),
+      moistureContent: entity.moistureContent?.toNumber(),
+      trimLoss: entity.trimLoss?.toNumber(),
+
+      plantYieldTotal: plantYieldTotal ?? undefined,
+      yieldDifference,
 
       createdAt: entity.createdAt.toISOString(),
       updatedAt: entity.updatedAt.toISOString(),
-      timeline: entity.timeline
+      timeline: entity.timeline.map((timeline) =>
+        HarvestTimelineDTO.fromEntity(timeline),
+      ),
+      plantsPagination: pagination.plants,
+      timelinePagination: pagination.timeline,
     }
   }
-
 }
