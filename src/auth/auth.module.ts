@@ -5,13 +5,14 @@ import { APP_GUARD } from '@nestjs/core'
 
 @Global()
 @Module({
-  imports: [UserModule], 
+  imports: [UserModule],
   providers: [
     FirebaseAuthGuard,
     {
       provide: APP_GUARD,
       useClass: FirebaseAuthGuard,
-    }],
+    },
+  ],
   exports: [FirebaseAuthGuard],
 })
 export class AuthModule {}

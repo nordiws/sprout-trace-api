@@ -4,6 +4,7 @@ type PrismaMock = {
   user: {
     upsert: jest.Mock
     findUnique: jest.Mock
+    update: jest.Mock
   }
 }
 
@@ -16,10 +17,30 @@ describe('UserRepository', () => {
       user: {
         upsert: jest.fn(),
         findUnique: jest.fn(),
+        update: jest.fn(),
       },
     }
 
     repo = new UserRepository(prisma as any)
+  })
+
+  describe('findByExternalId', () => {
+    it('should find user by externalId', async () => {
+      prisma.user.findUnique.mockResolvedValue({ id: 'u1' })
+
+      const result = await repo.findByExternalId('ext-123')
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { externalId: 'ext-123' },
+      })
+      expect(result).toEqual({ id: 'u1' })
+    })
+
+    it('should return null when the user does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(null)
+
+      await expect(repo.findByExternalId('missing')).resolves.toBeNull()
+    })
   })
 
   describe('upsertByExternalId', () => {
@@ -70,6 +91,22 @@ describe('UserRepository', () => {
           active: true,
         },
       })
+    })
+  })
+
+  describe('updateIdentity', () => {
+    it('should update only the changed identity fields', async () => {
+      prisma.user.update.mockResolvedValue({ id: 'u1' })
+
+      const result = await repo.updateIdentity('u1', {
+        email: 'new@example.com',
+      })
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: { email: 'new@example.com' },
+      })
+      expect(result).toEqual({ id: 'u1' })
     })
   })
 

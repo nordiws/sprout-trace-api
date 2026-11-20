@@ -7,6 +7,12 @@ import { PrismaService } from '../../prisma/prisma.service'
 export class UserRepository implements IUserRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  async findByExternalId(externalId: string): Promise<User | null> {
+    return this.prisma.user.findUnique({
+      where: { externalId },
+    })
+  }
+
   async upsertByExternalId(params: {
     externalId: string
     email?: string
@@ -25,6 +31,19 @@ export class UserRepository implements IUserRepository {
         name,
         active: true,
       },
+    })
+  }
+
+  async updateIdentity(
+    id: string,
+    data: {
+      email?: string
+      name?: string
+    },
+  ): Promise<User> {
+    return this.prisma.user.update({
+      where: { id },
+      data,
     })
   }
 
