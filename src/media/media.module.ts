@@ -1,7 +1,7 @@
-import { Module } from '@nestjs/common';
-import { MediaController } from './media.controller';
-import { MediaService } from './media.service';
-import { CloudinaryProvider } from './provider/cloudinary.provider';
+import { Module } from '@nestjs/common'
+import { MediaController } from './media.controller'
+import { MediaService } from './media.service'
+import { CloudinaryProvider } from './provider/cloudinary.provider'
 
 @Module({
   controllers: [MediaController],
@@ -11,6 +11,6 @@ import { CloudinaryProvider } from './provider/cloudinary.provider';
       provide: 'MEDIA_PROVIDER',
       useClass: CloudinaryProvider,
     },
-  ]
+  ],
 })
 export class MediaModule {}

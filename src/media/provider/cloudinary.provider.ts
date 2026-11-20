@@ -1,10 +1,13 @@
-import { Injectable } from '@nestjs/common';
-import { v2 as cloudinary } from 'cloudinary';
-import { IMediaProvider, StorageSignatureResponse } from '../interface/media-provider.interface';
-import dotenv from 'dotenv';
-import { MediaFolder } from 'src/common/enums/media.enum';
+import { Injectable } from '@nestjs/common'
+import { v2 as cloudinary } from 'cloudinary'
+import {
+  IMediaProvider,
+  StorageSignatureResponse,
+} from '../interface/media-provider.interface'
+import dotenv from 'dotenv'
+import { MediaFolder } from 'src/common/enums/media.enum'
 
-dotenv.config();
+dotenv.config()
 
 @Injectable()
 export class CloudinaryProvider implements IMediaProvider {
@@ -14,26 +17,26 @@ export class CloudinaryProvider implements IMediaProvider {
       api_key: process.env.CLOUDINARY_API_KEY,
       api_secret: process.env.CLOUDINARY_API_SECRET,
       secure: true,
-      signature_algorithm : 'sha256',
-    });
+      signature_algorithm: 'sha256',
+    })
   }
 
-  async generateSignature(folder: MediaFolder): Promise<StorageSignatureResponse> {
-    const timestamp = Math.round(new Date().getTime() / 1000);
-    
-    const paramsToSign = { timestamp, folder };
+  generateSignature(folder: MediaFolder): Promise<StorageSignatureResponse> {
+    const timestamp = Math.round(new Date().getTime() / 1000)
+
+    const paramsToSign = { timestamp, folder }
 
     const signature = cloudinary.utils.api_sign_request(
       paramsToSign,
       process.env.CLOUDINARY_API_SECRET || '',
-    );
+    )
 
-    return {
+    return Promise.resolve({
       signature,
       timestamp,
       folder,
-      uploadUrl: process.env.CLOUDINARY_IMAGE_URL,
-      apiKey: process.env.CLOUDINARY_API_KEY
-    };
+      uploadUrl: process.env.CLOUDINARY_UPLOAD_URL,
+      apiKey: process.env.CLOUDINARY_API_KEY,
+    })
   }
 }
