@@ -1,98 +1,256 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Sprout Trace API
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+Backend REST API for tracking cannabis strains, seeds, plants, growth logs, and
+harvests.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+Built with **NestJS 11**, **Prisma 7**, **PostgreSQL**, **Firebase Auth**, and
+**Cloudinary**.
 
-## Description
+- Full architecture and conventions: [`docs/PROJECT_MAP.md`](docs/PROJECT_MAP.md)
+- Refactoring status and history: [`docs/REFACTORING_WORK_PLAN.md`](docs/REFACTORING_WORK_PLAN.md)
+- Latest performance work: [`docs/PHASE_4_RESULTS.md`](docs/PHASE_4_RESULTS.md)
+- Tooling and operations: [`docs/PHASE_5_RESULTS.md`](docs/PHASE_5_RESULTS.md)
+- Data-model normalization: [`docs/PHASE_6_RESULTS.md`](docs/PHASE_6_RESULTS.md)
+- Traceability model: [`docs/PHASE_7_RESULTS.md`](docs/PHASE_7_RESULTS.md)
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+---
 
-## Project setup
+## Requirements
+
+- Node.js **22** (see `.nvmrc`; `package.json` accepts Node 22–26)
+- npm **10+**
+- PostgreSQL 16 (Docker Compose is provided)
+- Firebase project credentials
+- Cloudinary account
+
+## Quick start
 
 ```bash
-$ npm install
+# 1. Use the pinned Node version (nvm/nvm-windows)
+nvm use
+
+# 2. Install dependencies
+npm ci
+
+# 3. Create your local environment file
+cp .env.example .env
+# Windows PowerShell: Copy-Item .env.example .env
+
+# 4. Start PostgreSQL
+docker compose up -d postgres
+
+# 5. Generate the Prisma client and apply migrations
+npm run prisma:generate
+npm run prisma:migrate:dev
+
+# 6. Start the API in watch mode
+npm run start:dev
 ```
 
-## Compile and run the project
+The API listens on `http://localhost:3000` by default.
+
+- Swagger UI: `http://localhost:3000/swagger-ui`
+- OpenAPI JSON: `http://localhost:3000/openapi.json`
+- Liveness: `GET http://localhost:3000/api/v1`
+- Readiness: `GET http://localhost:3000/api/v1/health`
+
+All business routes are prefixed with `/api/v1` and require a Firebase Bearer
+token unless marked `@Public()`.
 
 ```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
+curl http://localhost:3000/api/v1/health
+# { "status": "ok", "database": "up" }
 ```
 
-## Run tests
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string |
+| `DATABASE_POOL_MAX` | No | `pg` pool size; default `10` |
+| `SEED_DEMO_DATA` | No | Set to `true` to allow `db:seed` in production |
+| `FIREBASE_PROJECT_ID` | Yes | Firebase Admin project ID |
+| `FIREBASE_CLIENT_EMAIL` | Yes | Firebase Admin client email |
+| `FIREBASE_PRIVATE_KEY` | Yes | Firebase Admin private key |
+| `CLOUDINARY_CLOUD_NAME` | Yes | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Yes | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Yes | Cloudinary API secret |
+| `CLOUDINARY_UPLOAD_URL` | Yes | Cloudinary upload endpoint |
+| `PORT` | No | HTTP port; default `3000` |
+| `CORS_ORIGINS` | No | Comma-separated allowlist. When unset, all origins are allowed outside production |
+| `POSTGRES_USER` | No | Docker Compose only; default `sprout` |
+| `POSTGRES_PASSWORD` | No | Docker Compose only; default `sprout` |
+| `POSTGRES_DB` | No | Docker Compose only; default `sprout_trace` |
+| `POSTGRES_PORT` | No | Docker Compose host port; default `5432` |
+
+The app fails fast at boot when a required variable is missing or invalid.
+
+## Local PostgreSQL
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+docker compose up -d postgres
+docker compose ps
 ```
+
+The default `.env.example` database URL matches the Compose service:
+
+```text
+postgresql://sprout:sprout@localhost:5432/sprout_trace?schema=public
+```
+
+Stop the container with `docker compose down`. Add `-v` to remove the database
+volume as well.
+
+## Scripts
+
+| Command | Purpose |
+|---|---|
+| `npm run start:dev` | Start NestJS in watch mode |
+| `npm run start:prod` | Run the compiled build |
+| `npm run build` | Compile to `dist/` |
+| `npm run format` | Format `src/` and `test/` with Prettier |
+| `npm run lint` | Lint and auto-fix |
+| `npm run lint:ci` | Lint without fixes (CI) |
+| `npm run test` | Unit tests |
+| `npm run test:watch` | Unit tests in watch mode |
+| `npm run test:cov` | Unit tests with coverage |
+| `npm run test:e2e` | E2E smoke tests with mocked Prisma/Firebase |
+| `npm run prisma:generate` | Generate the Prisma client |
+| `npm run prisma:validate` | Validate the Prisma schema |
+| `npm run prisma:format` | Format the Prisma schema |
+| `npm run prisma:migrate:dev` | Apply/create development migrations |
+| `npm run prisma:migrate:deploy` | Apply committed migrations (CI/production) |
+| `npm run prisma:migrate:status` | Show migration status |
+| `npm run prisma:studio` | Open Prisma Studio |
+| `npm run db:seed` | Run idempotent demo fixtures |
+
+`db:seed` runs idempotent demo fixtures from `prisma/seed.ts`: a demo user,
+two strains, two seed batches, two harvests, two seed-provenanced plants,
+growth logs, and harvest timeline events. It refuses to run when
+`NODE_ENV=production` unless `SEED_DEMO_DATA=true` is set explicitly.
+
+## Testing
+
+```bash
+npm run test -- --runInBand
+npm run test:e2e -- --runInBand
+```
+
+- Unit tests are colocated as `*.spec.ts` under `src/`.
+- E2E tests live in `test/` and use a mocked Prisma service and mocked Firebase
+  Admin, so they do not need a database or Firebase credentials.
+- The E2E suite covers the public greeting, health/readiness, auth rejection, and
+  one authenticated list happy path.
+
+For a real integration environment, use a disposable PostgreSQL database and a
+Firebase test project or emulator, then replace the mocked E2E module.
+
+## Database migrations
+
+Use committed migrations everywhere:
+
+```bash
+# Development: create a migration after changing prisma/schema.prisma
+npm run prisma:migrate:dev -- --name <migration_name>
+
+# CI / staging / production: apply committed migrations only
+npm run prisma:migrate:deploy
+```
+
+Do not use `prisma db push` against production.
+
+### Migration constraint
+
+Migration `20260810211230_linking_harvert_to_plant_growth_log` adds a required
+`PlantGrowthLog.harvestId` column without a default. It is only safe against an
+empty `PlantGrowthLog` table. On a populated database, use an expand/contract
+migration instead:
+
+1. Add the column as nullable.
+2. Backfill `harvestId` from the related plant/harvest.
+3. Enforce `NOT NULL` and add the foreign key.
+
+The Phase 4 index migration is
+`20261104120000_phase4_performance_indexes`; apply it before deploying the
+updated schema index layout.
+
+### Phase 6 numeric migration
+
+`20261104130000_phase6_numeric_normalization_and_harvest_type` renames the
+`HarvestType` values and converts the legacy text fields to numeric columns. It
+parses the first numeric token, converts values containing `kg` to grams, and
+stores unparseable values as `NULL`. The migration has **not** been applied to a
+live database; validate it against a disposable PostgreSQL 16 database and take
+a backup before applying it. Unit conventions are documented in
+[`docs/PHASE_6_RESULTS.md`](docs/PHASE_6_RESULTS.md).
+
+### Phase 7 traceability migration
+
+`20261107120000_phase7_traceability_model` makes plants seed-provenanced, removes
+`Plant.strainId`, adds `PlantPropagationType` and clone lineage, makes growth
+logs harvest-scoped, drops the stored germination and legacy columns, and adds
+seed uniqueness and data-integrity constraints.
+
+The migration is intentionally strict. It aborts when:
+
+- a plant's denormalized `strainId` differs from its seed's `strainId`;
+- a plant-attributed growth log points at a plant from another harvest;
+- duplicate `[userId, inscriptionCode]` or
+  `[userId, strainId, batchNumber]` seeds exist.
+
+Resolve those rows before applying it. The new range/ordering checks are added as
+`NOT VALID`; run `VALIDATE CONSTRAINT` after cleaning legacy data. The migration
+has **not** been applied to a live database; see
+[`docs/PHASE_7_RESULTS.md`](docs/PHASE_7_RESULTS.md).
+
+## API contract notes
+
+- `HarvestType` values are `PHOTOPERIOD` and `AUTOFLOWER`.
+- Every enum value is available from `GET /api/v1/metadata/enums`; timeline
+  events are also available from `GET /api/v1/metadata/harvest-timeline-events`.
+- `Strain.thc`/`cbd` are numeric percentages.
+- `Seed.harvestYear` and `Seed.daysTillHarvest` are integers.
+- `Seed` identifiers are unique by `[userId, inscriptionCode]` and
+  `[userId, strainId, batchNumber]`.
+- `Seed` germination is derived: responses expose `germinatedCount` (active
+  seed-propagated plants) and a computed `germinationRate`; clones are excluded.
+- `Harvest.totalYield` is manually entered in grams. Harvest details add computed
+  `plantYieldTotal` (sum of active plant dry weights) and `yieldDifference`.
+  Completed harvests require `totalYield`.
+- `Plant.seedId` and `Plant.harvestId` are required. `seedId`, `harvestId`,
+  `propagationType`, and `motherPlantId` are immutable after creation.
+- A plant's strain is derived through `Plant.seed.strain`; there is no
+  `Plant.strainId`.
+- `Plant.propagationType` is `SEED` or `CLONE`. Clones require
+  `motherPlantId`; seed-grown plants cannot reference a mother.
+- Growth logs are harvest-scoped. `harvestId` is required and `plantId` is
+  optional. Use `POST`/`GET /harvests/:id/growth-logs` for harvest-level logs;
+  responses include `scope` (`PLANT` or `HARVEST`).
+- `Plant.wetWeight`/`dryWeight` are numeric grams, `temperature` is Celsius,
+  `humidity` is a percentage, and `ec` is mS/cm.
+- Growth-log detail measurements and harvest drying/curing fields are numeric.
+- `Seed.flavorProfile` and `Strain.gennetics` were dropped; use `Seed.flavor`
+  and `Strain.genetics`.
 
 ## Deployment
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
-
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm ci
+npm run prisma:generate
+npm run build
+npm run prisma:migrate:deploy
+npm run start:prod
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+Set `DATABASE_POOL_MAX` based on the database connection limit and the number of
+API instances. The default is `10` per instance.
 
-## Resources
+## Troubleshooting
 
-Check out a few resources that may come in handy when working with NestJS:
-
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
-
-## Support
-
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
-
-## Stay in touch
-
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
-
-## License
-
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+| Symptom | Check |
+|---|---|
+| Boot fails with missing environment variables | Compare `.env` with `.env.example` |
+| `P1001` / connection refused | Is PostgreSQL running? Check `DATABASE_URL` and `docker compose ps` |
+| Prisma client missing or stale | Run `npm run prisma:generate` |
+| `prisma migrate dev` reports drift | Inspect `npm run prisma:migrate:status`; do not reset a shared database |
+| Windows npm scripts cannot spawn `/bin/bash` | Set `npm_config_script_shell` to your bash path for the session |
