@@ -5,11 +5,24 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger'
 import type { Request, Response } from 'express'
 import * as admin from 'firebase-admin'
 import { ValidationPipe } from '@nestjs/common'
+import helmet from 'helmet'
+import { getCorsOrigins, validateEnv } from './config/env.validation'
 
 async function bootstrap(): Promise<void> {
+  validateEnv()
+
   const app = await NestFactory.create(AppModule)
 
-  app.enableCors()
+  app.enableShutdownHooks()
+  app.use(helmet({ contentSecurityPolicy: false }))
+  const corsOrigins = getCorsOrigins()
+  app.enableCors({
+    origin:
+      corsOrigins.length > 0
+        ? corsOrigins
+        : process.env.NODE_ENV !== 'production',
+    credentials: true,
+  })
   app.setGlobalPrefix('api/v1')
   app.useGlobalPipes(new ValidationPipe({ transform: true, whitelist: true }))
 
@@ -42,7 +55,7 @@ async function bootstrap(): Promise<void> {
     res.send(document)
   })
 
-  await app.listen(process.env.PORT ?? 3000)
+  await app.listen(Number(process.env.PORT ?? 3000))
 }
 
 void bootstrap()

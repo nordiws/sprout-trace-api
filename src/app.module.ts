@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common'
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core'
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler'
 import { AppController } from './app.controller'
 import { AppService } from './app.service'
 import { PlantsModule } from './plants/plants.module'
@@ -9,10 +11,20 @@ import { MetadataModule } from './metadata/metadata.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { UserModule } from './users/user.module'
 import { AuthModule } from './auth/auth.module'
-import { MediaModule } from './media/media.module';
+import { MediaModule } from './media/media.module'
+import { OwnershipModule } from './common/ownership.module'
+import { AllExceptionsFilter } from './common/filters/all-exceptions.filter'
+import { LoggingInterceptor } from './common/interceptors/logging.interceptor'
 
 @Module({
   imports: [
+    ThrottlerModule.forRoot([
+      {
+        ttl: 60_000,
+        limit: 100,
+      },
+    ]),
+    OwnershipModule,
     PlantsModule,
     SeedsModule,
     StrainsModule,
@@ -24,6 +36,20 @@ import { MediaModule } from './media/media.module';
     MediaModule,
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_FILTER,
+      useClass: AllExceptionsFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: LoggingInterceptor,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+  ],
 })
 export class AppModule {}
