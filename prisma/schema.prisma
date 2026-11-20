@@ -20,7 +20,6 @@ model User {
   seeds      Seed[]
   strains    Strain[]
 
-  @@index([id])
   @@index([email])
   @@index([externalId])
   @@index([active])
@@ -32,8 +31,8 @@ model Strain {
   name          String
   type          StrainType
   genetics      String
-  thc           String
-  cbd           String
+  thc           Decimal?        @db.Decimal(6, 2)
+  cbd           Decimal?        @db.Decimal(6, 2)
   floweringTime String
   description   String
   dateAdded     DateTime
@@ -44,7 +43,6 @@ model Strain {
   preferredEnv  String?
   resistance    String?
   growthPattern String?
-  gennetics     String?
   effects       String?
   terpenes      String?
   medicalUses   String?
@@ -52,7 +50,6 @@ model Strain {
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
   active        Boolean         @default(true)
-  plants        Plant[]
   seeds         Seed[]
   user          User            @relation(fields: [userId], references: [id])
 
@@ -68,13 +65,12 @@ model Seed {
   name              String
   nombreCultivar    String
   country           String
-  harvestYear       String
+  harvestYear       Int?
   inscriptionCode   String
   flavor            String
-  daysTillHarvest   String
+  daysTillHarvest   Int?
   dateAdded         DateTime
   totalSeeds        Int
-  germinationRate   String?
   supplier          String?
   batchNumber       String?
   feminized         Boolean?
@@ -85,17 +81,17 @@ model Seed {
   parentGeneration  String?
   collectionMethod  String?
   processingDate    DateTime?
-  flavorProfile     String?
   strainId          String
   userId            String
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
   active            Boolean   @default(true)
-  germinated        Int?
   plants            Plant[]
   strain            Strain    @relation(fields: [strainId], references: [id])
   user              User      @relation(fields: [userId], references: [id])
 
+  @@unique([userId, inscriptionCode])
+  @@unique([userId, strainId, batchNumber])
   @@index([code])
   @@index([userId])
   @@index([strainId])
@@ -116,11 +112,11 @@ model Harvest {
   dryingLocation    String?
   curingMethod      String?
   qualityGrade      QualityGrade?
-  totalYield        String?
-  dryingTemperature String?
-  dryingHumidity    String?
-  moistureContent   String?
-  trimLoss          String?
+  totalYield        Decimal?          @db.Decimal(12, 2)
+  dryingTemperature Decimal?          @db.Decimal(5, 2)
+  dryingHumidity    Decimal?          @db.Decimal(5, 2)
+  moistureContent   Decimal?          @db.Decimal(5, 2)
+  trimLoss          Decimal?          @db.Decimal(12, 2)
   userId            String
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
@@ -141,79 +137,81 @@ model HarvestTimeline {
   event       HarvestTimelineEvent
   description String?
   harvestId   String
+  createdAt   DateTime             @default(now())
   harvest     Harvest              @relation(fields: [harvestId], references: [id])
 
-  @@index([harvestId])
+  @@index([harvestId, date])
 }
 
 model Plant {
-  id                String           @id @default(uuid())
-  code              String           @unique
-  status            PlantStatus
-  plantedDate       DateTime
-  floweringDate     DateTime?
-  expectedHarvest   DateTime
-  height            Int?
-  health            PlantHealth
-  location          String
-  notes             String?
-  lightCycle        String?
-  expectedFlowering DateTime?
-  potSize           String?
-  wetWeight         String?
-  dryWeight         String?
-  quality           QualityGrade?
-  ph                String?
-  ec                String?
-  temperature       String?
-  humidity          String?
-  nutrients         String?
-  training          String?
-  lastWatered       String?
-  nextWatering      String?
-  strainId          String
-  harvestId         String
-  userId            String
-  seedId            String
-  createdAt         DateTime         @default(now())
-  updatedAt         DateTime         @updatedAt
-  active            Boolean          @default(true)
-  imageUrl          String?
-  harvest           Harvest          @relation(fields: [harvestId], references: [id])
-  seed              Seed             @relation(fields: [seedId], references: [id])
-  strain            Strain           @relation(fields: [strainId], references: [id])
-  user              User             @relation(fields: [userId], references: [id])
-  growthLogs        PlantGrowthLog[]
+  id                    String               @id @default(uuid())
+  code                  String               @unique
+  status                PlantStatus
+  plantedDate           DateTime
+  floweringDate         DateTime?
+  expectedHarvestDate   DateTime
+  heightCm              Int?
+  health                PlantHealth
+  location              String
+  notes                 String?
+  lightCycle            String?
+  expectedFloweringDate DateTime?
+  potSize               String?
+  wetWeight             Decimal?             @db.Decimal(12, 2)
+  dryWeight             Decimal?             @db.Decimal(12, 2)
+  quality               QualityGrade?
+  ph                    Decimal?             @db.Decimal(4, 2)
+  ec                    Decimal?             @db.Decimal(6, 2)
+  temperature           Decimal?             @db.Decimal(5, 2)
+  humidity              Decimal?             @db.Decimal(5, 2)
+  nutrients             String?
+  training              String?
+  lastWateredAt         DateTime?
+  nextWateringAt        DateTime?
+  propagationType       PlantPropagationType @default(SEED)
+  harvestId             String
+  userId                String
+  seedId                String
+  motherPlantId         String?
+  createdAt             DateTime             @default(now())
+  updatedAt             DateTime             @updatedAt
+  active                Boolean              @default(true)
+  imageUrl              String?
+  harvest               Harvest              @relation(fields: [harvestId], references: [id])
+  seed                  Seed                 @relation(fields: [seedId], references: [id])
+  motherPlant           Plant?               @relation("PlantClones", fields: [motherPlantId], references: [id])
+  clones                Plant[]              @relation("PlantClones")
+  user                  User                 @relation(fields: [userId], references: [id])
+  growthLogs            PlantGrowthLog[]
 
   @@index([code])
   @@index([userId])
   @@index([seedId])
-  @@index([strainId])
   @@index([harvestId])
+  @@index([motherPlantId])
   @@index([userId, active])
 }
 
 model PlantGrowthLog {
-  id           String             @id @default(uuid())
-  date         DateTime
-  type         PlantGrowthLogType
-  phase        PlantPhase
-  notes        String?
-  plantId      String?
-  harvestId    String
-  createdAt    DateTime           @default(now())
-  measurementLog  GrowthMeasurementLog?
-  nutrientLog  NutrientLog?
-  pestLog      PestLog?
-  plant        Plant?             @relation(fields: [plantId], references: [id])
-  harvest      Harvest            @relation(fields: [harvestId], references: [id])
-  trainingLog  TrainingLog?
-  treatmentLog TreatmentLog?
+  id             String                @id @default(uuid())
+  date           DateTime
+  type           PlantGrowthLogType
+  phase          PlantPhase
+  notes          String?
+  plantId        String?
+  harvestId      String
+  createdAt      DateTime              @default(now())
+  measurementLog GrowthMeasurementLog?
+  nutrientLog    NutrientLog?
+  pestLog        PestLog?
+  plant          Plant?                @relation(fields: [plantId], references: [id])
+  harvest        Harvest               @relation(fields: [harvestId], references: [id])
+  trainingLog    TrainingLog?
+  treatmentLog   TreatmentLog?
 
-  @@index([plantId])
-  @@index([harvestId])
+  @@index([plantId, date])
+  @@index([harvestId, date])
   @@index([type])
-  @@index([date])
 }
 
 model GrowthMeasurementLog {
@@ -223,11 +221,12 @@ model GrowthMeasurementLog {
   nodeCount   Int?
   leafColor   String?
   vigorScore  Int?
-  temperature String?
-  humidity    String?
-  ph          String?
-  ec          String?
+  temperature Decimal?       @db.Decimal(5, 2)
+  humidity    Decimal?       @db.Decimal(5, 2)
+  ph          Decimal?       @db.Decimal(4, 2)
+  ec          Decimal?       @db.Decimal(6, 2)
   logId       String         @unique
+  createdAt   DateTime       @default(now())
   log         PlantGrowthLog @relation(fields: [logId], references: [id])
 }
 
@@ -238,9 +237,10 @@ model NutrientLog {
   dosage         String
   method         NutrientApplicationMethod
   phAdjusted     Boolean?
-  ecValue        String?
+  ecValue        Decimal?                  @db.Decimal(6, 2)
   runoffObserved Boolean?
   logId          String                    @unique
+  createdAt      DateTime                  @default(now())
   log            PlantGrowthLog            @relation(fields: [logId], references: [id])
 }
 
@@ -252,6 +252,7 @@ model TreatmentLog {
   dosage        String?
   appliedBy     String?
   logId         String         @unique
+  createdAt     DateTime       @default(now())
   log           PlantGrowthLog @relation(fields: [logId], references: [id])
 }
 
@@ -264,6 +265,7 @@ model PestLog {
   actionTaken  String?
   resolved     Boolean        @default(false)
   logId        String         @unique
+  createdAt    DateTime       @default(now())
   log          PlantGrowthLog @relation(fields: [logId], references: [id])
 }
 
@@ -273,6 +275,7 @@ model TrainingLog {
   intensity   TrainingIntensity?
   description String?
   logId       String             @unique
+  createdAt   DateTime           @default(now())
   log         PlantGrowthLog     @relation(fields: [logId], references: [id])
 }
 
@@ -331,6 +334,11 @@ enum PlantGrowthLogType {
   TRAINING
 }
 
+enum PlantPropagationType {
+  SEED
+  CLONE
+}
+
 enum PlantStatus {
   SEEDLING
   VEGETATIVE
@@ -366,8 +374,8 @@ enum HarvestStatus {
 }
 
 enum HarvestType {
-  FOTO_PERIODICA
-  AUTOMATICA
+  PHOTOPERIOD
+  AUTOFLOWER
 }
 
 enum QualityGrade {
