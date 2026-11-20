@@ -8,6 +8,12 @@ type PrismaMock = {
     create: jest.Mock
     update: jest.Mock
   }
+  plant: {
+    count: jest.Mock
+  }
+  seed: {
+    count: jest.Mock
+  }
   $transaction: jest.Mock
 }
 
@@ -23,6 +29,12 @@ describe('StrainsRepository', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+      },
+      plant: {
+        count: jest.fn(),
+      },
+      seed: {
+        count: jest.fn(),
       },
       $transaction: jest.fn(),
     }
@@ -47,7 +59,16 @@ describe('StrainsRepository', () => {
           take: 10,
           orderBy: { createdAt: 'desc' },
           include: {
-            plants: { where: { active: true } },
+            seeds: {
+              where: { active: true },
+              select: {
+                _count: {
+                  select: {
+                    plants: { where: { active: true } },
+                  },
+                },
+              },
+            },
           },
         }),
       )
@@ -186,13 +207,47 @@ describe('StrainsRepository', () => {
           active: true,
         },
         include: {
-          plants: {
+          seeds: {
             where: { active: true },
+            include: {
+              plants: {
+                where: { active: true },
+                include: { harvest: true },
+              },
+            },
           },
         },
       })
 
       expect(result).toEqual({ id: 'st1' })
+    })
+  })
+
+  describe('hasActiveDependents', () => {
+    it('should return true when active plants or seeds exist', async () => {
+      prisma.$transaction.mockResolvedValue([1, 0])
+
+      const result = await repo.hasActiveDependents('user-1', 'st1')
+
+      expect(prisma.plant.count).toHaveBeenCalledWith({
+        where: {
+          userId: 'user-1',
+          active: true,
+          seed: { strainId: 'st1' },
+        },
+      })
+      expect(prisma.seed.count).toHaveBeenCalledWith({
+        where: { userId: 'user-1', strainId: 'st1', active: true },
+      })
+      expect(result).toBe(true)
+    })
+
+    it('should return false when no active dependents exist', async () => {
+      prisma.$transaction.mockResolvedValue([0, 0])
+
+      const result = await repo.hasActiveDependents('user-1', 'st1')
+
+      expect(result).toBe(false)
     })
   })
 })

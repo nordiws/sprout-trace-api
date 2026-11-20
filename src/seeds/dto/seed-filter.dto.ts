@@ -1,9 +1,10 @@
-import { IsOptional, IsString } from 'class-validator'
+import { IsInt, IsOptional, IsString, IsUUID, MaxLength } from 'class-validator'
+import { Type } from 'class-transformer'
 import { PaginationFilterDTO } from 'src/common/dto/pagination-filter.dto'
 
 export class SeedFiltersDTO extends PaginationFilterDTO {
   @IsOptional()
-  @IsString()
+  @IsUUID()
   strainId?: string
 
   @IsOptional()
@@ -11,10 +12,12 @@ export class SeedFiltersDTO extends PaginationFilterDTO {
   country?: string
 
   @IsOptional()
-  @IsString()
-  harvestYear?: string
+  @Type(() => Number)
+  @IsInt()
+  harvestYear?: number
 
   @IsOptional()
   @IsString()
+  @MaxLength(100)
   search?: string
 }

@@ -1,9 +1,23 @@
-import { Injectable } from '@nestjs/common';
-import { Prisma, Seed } from '@prisma/client'
+import { Injectable } from '@nestjs/common'
+import { PlantPropagationType, Prisma, Seed } from '@prisma/client'
 import { SeedFiltersDTO } from '../dto/seed-filter.dto'
 import { ISeedsRepository } from '../interface/seeds-repository.interface'
 import { SeedWithStrain } from './seeds.repository.types'
 import { PrismaService } from 'src/prisma/prisma.service'
+
+const seedInclude = {
+  strain: true,
+  _count: {
+    select: {
+      plants: {
+        where: {
+          active: true,
+          propagationType: PlantPropagationType.SEED,
+        },
+      },
+    },
+  },
+} as const
 
 @Injectable()
 export class SeedsRepository implements ISeedsRepository {
@@ -32,12 +46,7 @@ export class SeedsRepository implements ISeedsRepository {
           mode: 'insensitive',
         },
       }),
-      ...(harvestYear && {
-        harvestYear: {
-          contains: harvestYear,
-          mode: 'insensitive',
-        },
-      }),
+      ...(harvestYear !== undefined && { harvestYear }),
       ...(search && {
         OR: [
           {
@@ -77,9 +86,7 @@ export class SeedsRepository implements ISeedsRepository {
         orderBy: {
           createdAt: 'desc',
         },
-        include: {
-          strain: true,
-        },
+        include: seedInclude,
       }),
     ])
     return { total, data }
@@ -95,9 +102,10 @@ export class SeedsRepository implements ISeedsRepository {
     })
   }
 
-  create(data: Prisma.SeedCreateInput): Promise<Seed> {
+  create(data: Prisma.SeedCreateInput): Promise<SeedWithStrain> {
     return this.prisma.seed.create({
       data,
+      include: seedInclude,
     })
   }
 
@@ -105,7 +113,7 @@ export class SeedsRepository implements ISeedsRepository {
     userId: string,
     id: string,
     data: Prisma.SeedUpdateInput,
-  ): Promise<Seed> {
+  ): Promise<SeedWithStrain> {
     return this.prisma.seed.update({
       where: {
         id,
@@ -113,6 +121,7 @@ export class SeedsRepository implements ISeedsRepository {
         active: true,
       },
       data,
+      include: seedInclude,
     })
   }
 
@@ -135,9 +144,15 @@ export class SeedsRepository implements ISeedsRepository {
   ): Promise<SeedWithStrain | null> {
     return this.prisma.seed.findUnique({
       where: { id, userId, active: true },
-      include: {
-        strain: true,
-      },
+      include: seedInclude,
     })
+  }
+
+  async hasActiveDependents(userId: string, id: string): Promise<boolean> {
+    const plants = await this.prisma.plant.count({
+      where: { userId, seedId: id, active: true },
+    })
+
+    return plants > 0
   }
 }

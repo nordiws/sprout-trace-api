@@ -1,5 +1,14 @@
 import { SeedsRepository } from './seeds.repository'
 
+const seedInclude = {
+  strain: true,
+  _count: {
+    select: {
+      plants: { where: { active: true, propagationType: 'SEED' } },
+    },
+  },
+}
+
 type PrismaMock = {
   seed: {
     count: jest.Mock
@@ -8,6 +17,9 @@ type PrismaMock = {
     findUnique: jest.Mock
     create: jest.Mock
     update: jest.Mock
+  }
+  plant: {
+    count: jest.Mock
   }
   $transaction: jest.Mock
 }
@@ -25,6 +37,9 @@ describe('SeedsRepository', () => {
         findUnique: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+      },
+      plant: {
+        count: jest.fn(),
       },
       $transaction: jest.fn(),
     }
@@ -48,7 +63,7 @@ describe('SeedsRepository', () => {
           skip: 0,
           take: 10,
           orderBy: { createdAt: 'desc' },
-          include: { strain: true },
+          include: seedInclude,
         }),
       )
 
@@ -77,7 +92,7 @@ describe('SeedsRepository', () => {
       await repo.findAll('user-1', {
         strainId: 'strain-1',
         country: 'Brazil',
-        harvestYear: '2024',
+        harvestYear: 2024,
       } as any)
 
       expect(prisma.seed.findMany).toHaveBeenCalledWith(
@@ -87,7 +102,7 @@ describe('SeedsRepository', () => {
             active: true,
             strainId: 'strain-1',
             country: { contains: 'Brazil', mode: 'insensitive' },
-            harvestYear: { contains: '2024', mode: 'insensitive' },
+            harvestYear: 2024,
           }),
         }),
       )
@@ -140,7 +155,10 @@ describe('SeedsRepository', () => {
 
       const result = await repo.create(data)
 
-      expect(prisma.seed.create).toHaveBeenCalledWith({ data })
+      expect(prisma.seed.create).toHaveBeenCalledWith({
+        data,
+        include: seedInclude,
+      })
       expect(result).toEqual({ id: 's1' })
     })
   })
@@ -160,6 +178,7 @@ describe('SeedsRepository', () => {
           active: true,
         },
         data: { name: 'Updated' },
+        include: seedInclude,
       })
 
       expect(result).toEqual({ id: 's1' })
@@ -191,10 +210,31 @@ describe('SeedsRepository', () => {
 
       expect(prisma.seed.findUnique).toHaveBeenCalledWith({
         where: { id: 's1', userId: 'user-1', active: true },
-        include: { strain: true },
+        include: seedInclude,
       })
 
       expect(result).toEqual({ id: 's1' })
+    })
+  })
+
+  describe('hasActiveDependents', () => {
+    it('should return true when active plants exist', async () => {
+      prisma.plant.count.mockResolvedValue(1)
+
+      const result = await repo.hasActiveDependents('user-1', 's1')
+
+      expect(prisma.plant.count).toHaveBeenCalledWith({
+        where: { userId: 'user-1', seedId: 's1', active: true },
+      })
+      expect(result).toBe(true)
+    })
+
+    it('should return false when no active plants exist', async () => {
+      prisma.plant.count.mockResolvedValue(0)
+
+      const result = await repo.hasActiveDependents('user-1', 's1')
+
+      expect(result).toBe(false)
     })
   })
 })

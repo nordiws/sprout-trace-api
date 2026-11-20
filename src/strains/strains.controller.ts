@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -14,12 +15,26 @@ import { StrainFiltersDTO } from './dto/strain-filter.dto'
 import { CurrentUser } from 'src/auth/decorators/current-user.decorator'
 import type { CurrentUserContext } from 'src/auth/types/auth.type'
 import { StrainsService } from './strains.service'
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger'
+import { StrainResponseDTO } from './dto/strain-response.dto'
+import { StrainDetailsDTO } from './dto/strain-details.dto'
+import { StrainDTO } from './dto/strain.dto'
 
+@ApiTags('strains')
+@ApiBearerAuth()
 @Controller('strains')
 export class StrainsController {
   constructor(private readonly strainsService: StrainsService) {}
 
   @Get()
+  @ApiOperation({ summary: 'List strains' })
+  @ApiOkResponse({ type: StrainResponseDTO })
   findAll(
     @CurrentUser() user: CurrentUserContext,
     @Query() filters: StrainFiltersDTO,
@@ -28,11 +43,18 @@ export class StrainsController {
   }
 
   @Get(':id')
-  findOne(@CurrentUser() user: CurrentUserContext, @Param('id') id: string) {
+  @ApiOperation({ summary: 'Get strain details' })
+  @ApiOkResponse({ type: StrainDetailsDTO })
+  findOne(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
     return this.strainsService.findOne(user.id, id)
   }
 
   @Post()
+  @ApiOperation({ summary: 'Create a strain' })
+  @ApiCreatedResponse({ type: StrainDTO })
   create(
     @CurrentUser() user: CurrentUserContext,
     @Body() dto: CreateStrainDTO,
@@ -41,16 +63,23 @@ export class StrainsController {
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Update a strain' })
+  @ApiOkResponse({ type: StrainDTO })
   update(
     @CurrentUser() user: CurrentUserContext,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdateStrainDTO,
   ) {
     return this.strainsService.update(user.id, id, dto)
   }
 
   @Delete(':id')
-  remove(@CurrentUser() user: CurrentUserContext, @Param('id') id: string) {
+  @ApiOperation({ summary: 'Soft delete a strain' })
+  @ApiOkResponse({ description: 'Strain soft deleted' })
+  remove(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
     return this.strainsService.softDelete(user.id, id)
   }
 }

@@ -7,9 +7,12 @@ import { CreateStrainDTO } from './dto/create-strain.dto'
 import { UpdateStrainDTO } from './dto/update-strain.dto'
 import { StrainDetailsDTO } from './dto/strain-details.dto'
 import { Strain } from '@prisma/client'
-import { Injectable } from '@nestjs/common'
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
 import { StrainItemDTO } from './dto/strain-item.dto'
-import { log } from 'console'
 
 @Injectable()
 export class StrainsService {
@@ -35,12 +38,27 @@ export class StrainsService {
   async findOne(userId: string, id: string): Promise<StrainDetailsDTO> {
     const strain = await this.strainsRepository.findByIdWithPlants(userId, id)
     if (!strain) {
-      throw new Error('Strain not found')
+      throw new NotFoundException('Strain not found')
     }
     return StrainDetailsDTO.fromEntity(strain)
   }
 
   async create(userId: string, dto: CreateStrainDTO): Promise<StrainDTO> {
+    const existing = await this.strainsRepository.findByName(userId, dto.name)
+
+    if (existing) {
+      if (existing.active) {
+        throw new ConflictException('A strain with this name already exists')
+      }
+
+      const restored = await this.strainsRepository.restore(
+        userId,
+        existing.id,
+        dto.toEntity(userId),
+      )
+      return StrainDTO.fromEntity(restored)
+    }
+
     const strain = await this.strainsRepository.create(dto.toEntity(userId))
     return StrainDTO.fromEntity(strain)
   }
@@ -56,13 +74,21 @@ export class StrainsService {
   }
 
   async softDelete(userId: string, id: string): Promise<void> {
+    await this.getStrain(userId, id)
+
+    if (await this.strainsRepository.hasActiveDependents(userId, id)) {
+      throw new ConflictException(
+        'Cannot delete strain while active plants or seeds reference it',
+      )
+    }
+
     await this.strainsRepository.softDelete(userId, id)
   }
 
   private async getStrain(userId: string, id: string): Promise<Strain> {
     const strain = await this.strainsRepository.findOne(userId, id)
     if (!strain) {
-      throw new Error('Strain not found')
+      throw new NotFoundException('Strain not found')
     }
     return strain
   }

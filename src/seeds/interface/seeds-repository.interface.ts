@@ -1,17 +1,20 @@
 import { Prisma, Seed } from '@prisma/client'
 import { SeedFiltersDTO } from '../dto/seed-filter.dto'
+import { SeedWithStrain } from '../repository/seeds.repository.types'
 
 export interface ISeedsRepository {
   findAll(
     userId: string,
     filters: SeedFiltersDTO,
-  ): Promise<{ data: Seed[]; total: number }>
+  ): Promise<{ data: SeedWithStrain[]; total: number }>
   findOne(userId: string, id: string): Promise<Seed | null>
-  create(data: Prisma.SeedCreateInput): Promise<Seed>
+  findByIdWithStrain(userId: string, id: string): Promise<SeedWithStrain | null>
+  create(data: Prisma.SeedCreateInput): Promise<SeedWithStrain>
   update(
     userId: string,
     id: string,
     data: Prisma.SeedUpdateInput,
-  ): Promise<Seed>
+  ): Promise<SeedWithStrain>
   softDelete(userId: string, id: string): Promise<void>
+  hasActiveDependents(userId: string, id: string): Promise<boolean>
 }

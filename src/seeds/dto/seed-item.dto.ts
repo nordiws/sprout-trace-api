@@ -7,16 +7,22 @@ export class SeedItemDTO {
   strainId: string
   strainName: string
   country: string
-  harvestYear: string
-  daysTillHarvest: string
-  germinationRate: string | null
+  harvestYear?: number
+  daysTillHarvest?: number
+  germinatedCount: number
+  germinationRate: number | null
   inscriptionCode: string
-  flavorProfile: string | null
-  createdAt: Date
-  totalSeeds?: number
-  germinated?: number | null
+  flavor: string
+  createdAt: string
+  totalSeeds: number
 
   static fromEntity(this: void, entity: SeedWithStrain): SeedItemDTO {
+    const germinatedCount = entity._count?.plants ?? 0
+    const germinationRate =
+      entity.totalSeeds > 0
+        ? Number(((germinatedCount / entity.totalSeeds) * 100).toFixed(2))
+        : null
+
     return {
       id: entity.id,
       name: entity.name,
@@ -24,14 +30,14 @@ export class SeedItemDTO {
       strainId: entity.strain.id,
       strainName: entity.strain.name,
       country: entity.country,
-      harvestYear: entity.harvestYear,
-      daysTillHarvest: entity.daysTillHarvest,
-      germinated: entity.germinated,
-      germinationRate: entity.germinationRate,
+      harvestYear: entity.harvestYear ?? undefined,
+      daysTillHarvest: entity.daysTillHarvest ?? undefined,
+      germinatedCount,
+      germinationRate,
       inscriptionCode: entity.inscriptionCode,
-      flavorProfile: entity.flavorProfile,
-      createdAt: entity.createdAt,
-      totalSeeds: entity.totalSeeds
+      flavor: entity.flavor,
+      createdAt: entity.createdAt.toISOString(),
+      totalSeeds: entity.totalSeeds,
     }
   }
 }

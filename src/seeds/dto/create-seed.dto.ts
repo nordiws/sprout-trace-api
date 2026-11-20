@@ -5,8 +5,11 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
+  Max,
   Min,
 } from 'class-validator'
+import { Type } from 'class-transformer'
 import { generateCode } from 'src/common/utils/string.util'
 import { EntityCodePrefix } from 'src/common/enums/entity-code-prefix.enum'
 
@@ -20,8 +23,11 @@ export class CreateSeedDTO {
   @IsString()
   country: string
 
-  @IsString()
-  harvestYear: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(1900)
+  @Max(2100)
+  harvestYear: number
 
   @IsString()
   inscriptionCode: string
@@ -29,26 +35,20 @@ export class CreateSeedDTO {
   @IsString()
   flavor: string
 
-  @IsString()
-  daysTillHarvest: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  daysTillHarvest: number
 
   @IsDateString()
   dateAdded: string
 
-  @IsOptional()
+  @Type(() => Number)
   @IsInt()
-  @Min(0)
-  germinated?: number
-
-  @IsOptional()
-  @IsString()
-  germinationRate?: string
-
-  @IsInt()
-  @Min(0)
+  @Min(1)
   totalSeeds: number
 
-  @IsString()
+  @IsUUID()
   strainId: string
 
   @IsOptional()
@@ -102,8 +102,6 @@ export class CreateSeedDTO {
       flavor: this.flavor,
       daysTillHarvest: this.daysTillHarvest,
       dateAdded: new Date(this.dateAdded),
-      germinated: this.germinated || 0,
-      germinationRate: this.germinationRate,
       totalSeeds: this.totalSeeds,
       supplier: this.supplier,
       batchNumber: this.batchNumber,

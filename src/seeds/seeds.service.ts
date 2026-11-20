@@ -1,17 +1,26 @@
-import { Injectable } from '@nestjs/common'
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { Seed, Prisma } from '@prisma/client'
 import { SeedsRepository } from './repository/seeds.repository'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
 import { SeedFiltersDTO } from './dto/seed-filter.dto'
 import { SeedItemDTO } from './dto/seed-item.dto'
 import { SeedResponseDTO } from './dto/seed-response.dto'
 import { SeedDetailsDTO } from './dto/seed-details.dto'
-import { SeedDTO } from './dto/seed.dto'
-import { Prisma } from '@prisma/client'
 import { CreateSeedDTO } from './dto/create-seed.dto'
+import { UpdateSeedDTO } from './dto/update-seed.dto'
+import { OwnershipService } from 'src/common/services/ownership.service'
 
 @Injectable()
 export class SeedsService {
-  constructor(private readonly seedsRepository: SeedsRepository) {}
+  constructor(
+    private readonly seedsRepository: SeedsRepository,
+    private readonly ownershipService: OwnershipService,
+  ) {}
 
   async findAll(
     userId: string,
@@ -25,26 +34,84 @@ export class SeedsService {
   async findOne(userId: string, id: string): Promise<SeedDetailsDTO> {
     const seed = await this.seedsRepository.findByIdWithStrain(userId, id)
     if (!seed) {
-      throw new Error('Seed not found')
+      throw new NotFoundException('Seed not found')
     }
     return SeedDetailsDTO.fromEntity(seed)
   }
 
-  async create(userId: string, dto: CreateSeedDTO): Promise<SeedDTO> {
+  async create(userId: string, dto: CreateSeedDTO): Promise<SeedDetailsDTO> {
+    await this.ownershipService.assertStrainOwned(userId, dto.strainId)
+    this.assertSeedDates(dto.processingDate, dto.expirationDate)
+
     const seed = await this.seedsRepository.create(dto.toEntity(userId))
-    return SeedDTO.fromEntity(seed)
+    return SeedDetailsDTO.fromEntity(seed)
   }
 
   async update(
     userId: string,
     id: string,
-    dto: Prisma.SeedUpdateInput,
-  ): Promise<SeedDTO> {
-    const seed = await this.seedsRepository.update(userId, id, dto)
-    return SeedDTO.fromEntity(seed)
+    dto: UpdateSeedDTO,
+  ): Promise<SeedDetailsDTO> {
+    const existing = await this.getSeed(userId, id)
+
+    if (dto.strainId && dto.strainId !== existing.strainId) {
+      if (await this.seedsRepository.hasActiveDependents(userId, id)) {
+        throw new ConflictException(
+          'Cannot change seed strain while active plants reference it',
+        )
+      }
+      await this.ownershipService.assertStrainOwned(userId, dto.strainId)
+    }
+
+    this.assertSeedDates(
+      dto.processingDate ?? existing.processingDate?.toISOString(),
+      dto.expirationDate === undefined
+        ? existing.expirationDate?.toISOString()
+        : dto.expirationDate,
+    )
+
+    const { strainId, ...data } = dto
+    const updateInput: Prisma.SeedUpdateInput = {
+      ...data,
+      ...(strainId ? { strain: { connect: { id: strainId } } } : {}),
+    }
+
+    const seed = await this.seedsRepository.update(userId, id, updateInput)
+    return SeedDetailsDTO.fromEntity(seed)
   }
 
   async softDelete(userId: string, id: string): Promise<void> {
+    await this.getSeed(userId, id)
+
+    if (await this.seedsRepository.hasActiveDependents(userId, id)) {
+      throw new ConflictException(
+        'Cannot delete seed while active plants reference it',
+      )
+    }
+
     await this.seedsRepository.softDelete(userId, id)
+  }
+
+  private async getSeed(userId: string, id: string): Promise<Seed> {
+    const seed = await this.seedsRepository.findOne(userId, id)
+    if (!seed) {
+      throw new NotFoundException('Seed not found')
+    }
+    return seed
+  }
+
+  private assertSeedDates(
+    processingDate: string | null | undefined,
+    expirationDate: string | null | undefined,
+  ): void {
+    if (!processingDate || !expirationDate) {
+      return
+    }
+
+    if (new Date(expirationDate) < new Date(processingDate)) {
+      throw new BadRequestException(
+        'expirationDate cannot be before processingDate',
+      )
+    }
   }
 }

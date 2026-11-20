@@ -1,29 +1,37 @@
 import { StrainType } from '@prisma/client'
-import { StrainWithPlantsHarvests } from '../repository/strains.repository.types'
+import { ApiProperty } from '@nestjs/swagger'
+import { StrainWithActivePlantCount } from '../repository/strains.repository.types'
 
 export class StrainItemDTO {
   id: string
   name: string
+  @ApiProperty({ enum: StrainType })
   type: StrainType
   description: string
-  thc: string
-  cbd: string
+  thc?: number
+  cbd?: number
   floweringTime: string
   activePlants: number
   dateAdded: string
   genetics?: string
   code?: string
 
-  static fromEntity(this: void, entity: StrainWithPlantsHarvests): StrainItemDTO {
+  static fromEntity(
+    this: void,
+    entity: StrainWithActivePlantCount,
+  ): StrainItemDTO {
     const dto = new StrainItemDTO()
     dto.id = entity.id
     dto.name = entity.name
     dto.type = entity.type
     dto.description = entity.description
-    dto.thc = entity.thc
-    dto.cbd = entity.cbd
+    dto.thc = entity.thc?.toNumber()
+    dto.cbd = entity.cbd?.toNumber()
     dto.floweringTime = entity.floweringTime
-    dto.activePlants = entity.plants?.filter((plant) => plant.active).length || 0
+    dto.activePlants = (entity.seeds ?? []).reduce(
+      (total, seed) => total + seed._count.plants,
+      0,
+    )
     dto.dateAdded = entity.dateAdded.toISOString()
     dto.genetics = entity.genetics
     dto.code = entity.code

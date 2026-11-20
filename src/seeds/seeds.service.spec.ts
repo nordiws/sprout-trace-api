@@ -1,18 +1,24 @@
 import { randomUUID } from 'crypto'
+import { ConflictException, NotFoundException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { SeedsService } from './seeds.service'
 import { SeedsRepository } from './repository/seeds.repository'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
 import type { SeedFiltersDTO } from './dto/seed-filter.dto'
+import type { UpdateSeedDTO } from './dto/update-seed.dto'
 import { Seed, Strain } from '@prisma/client'
 import { SeedWithStrain } from './repository/seeds.repository.types'
+import { OwnershipService } from 'src/common/services/ownership.service'
 
 describe('SeedsService', () => {
   let service: SeedsService
   let seedsRepository: jest.Mocked<SeedsRepository>
+  let ownershipService: jest.Mocked<OwnershipService>
 
   const userId = randomUUID()
   const seedId = randomUUID()
+  const seedFlavor = 'Flavor A'
+  const updatedSeedName = 'Updated Seed'
 
   const seedEntity: Seed = {
     name: 'Seed A',
@@ -20,16 +26,15 @@ describe('SeedsService', () => {
     code: 'CODE123',
     nombreCultivar: 'Cultivar X',
     country: 'Country Y',
-    harvestYear: '2023',
+    harvestYear: 2023,
     inscriptionCode: 'INSCODE123',
-    flavor: 'Flavor A',
-    daysTillHarvest: '100',
+    flavor: seedFlavor,
+    daysTillHarvest: 100,
     dateAdded: new Date(),
     totalSeeds: 100,
     active: true,
     createdAt: new Date(),
     updatedAt: new Date(),
-    germinationRate: null,
     supplier: null,
     batchNumber: null,
     feminized: null,
@@ -40,7 +45,6 @@ describe('SeedsService', () => {
     parentGeneration: null,
     collectionMethod: null,
     processingDate: null,
-    flavorProfile: null,
     strainId: '',
     userId: '',
   }
@@ -56,8 +60,8 @@ describe('SeedsService', () => {
     userId: '',
     type: 'INDICA',
     genetics: '',
-    thc: '',
-    cbd: '',
+    thc: null,
+    cbd: null,
     floweringTime: '',
     description: '',
     origin: null,
@@ -67,7 +71,6 @@ describe('SeedsService', () => {
     preferredEnv: null,
     resistance: null,
     growthPattern: null,
-    gennetics: null,
     effects: null,
     terpenes: null,
     medicalUses: null,
@@ -76,6 +79,7 @@ describe('SeedsService', () => {
   const seedWithStrain: SeedWithStrain = {
     ...seedEntity,
     strain: strainEntity,
+    _count: { plants: 0 },
   }
 
   beforeEach(async () => {
@@ -86,10 +90,18 @@ describe('SeedsService', () => {
           provide: SeedsRepository,
           useValue: {
             findAll: jest.fn(),
+            findOne: jest.fn(),
             findByIdWithStrain: jest.fn(),
             create: jest.fn(),
             update: jest.fn(),
             softDelete: jest.fn(),
+            hasActiveDependents: jest.fn(),
+          },
+        },
+        {
+          provide: OwnershipService,
+          useValue: {
+            assertStrainOwned: jest.fn(),
           },
         },
       ],
@@ -97,6 +109,7 @@ describe('SeedsService', () => {
 
     service = module.get(SeedsService)
     seedsRepository = module.get(SeedsRepository)
+    ownershipService = module.get(OwnershipService)
   })
 
   describe('findAll', () => {
@@ -115,6 +128,11 @@ describe('SeedsService', () => {
 
       expect(seedsRepository.findAll).toHaveBeenCalledWith(userId, filters)
       expect(result.data).toHaveLength(1)
+      expect(result.data[0].flavor).toBe(seedFlavor)
+      expect(result.data[0].createdAt).toBe(seedEntity.createdAt.toISOString())
+      expect(result.data[0].germinatedCount).toBe(0)
+      expect(result.data[0].germinationRate).toBe(0)
+      expect(result.data[0]).not.toHaveProperty('flavorProfile')
       expect(result.pagination).toEqual(
         PaginationDTO.mapper(filters.page, filters.limit, 1),
       )
@@ -132,13 +150,19 @@ describe('SeedsService', () => {
         seedId,
       )
       expect(result.id).toBe(seedId)
+      expect(result.flavor).toBe(seedFlavor)
+      expect(result.strainName).toBe('Strain A')
+      expect(result.createdAt).toBe(seedEntity.createdAt.toISOString())
+      expect(result.processingDate).toBeNull()
+      expect(result).not.toHaveProperty('strain')
+      expect(result).not.toHaveProperty('flavorProfile')
     })
 
-    it('should throw error when seed is not found', async () => {
+    it('should throw NotFoundException when seed is not found', async () => {
       seedsRepository.findByIdWithStrain.mockResolvedValue(null)
 
       await expect(service.findOne(userId, seedId)).rejects.toThrow(
-        'Seed not found',
+        NotFoundException,
       )
     })
   })
@@ -146,32 +170,55 @@ describe('SeedsService', () => {
   describe('create', () => {
     it('should create and return seed DTO', async () => {
       const dto = {
+        strainId: strainEntity.id,
         toEntity: jest.fn().mockReturnValue({
           userId,
           name: 'Seed A',
         }),
       }
 
-      seedsRepository.create.mockResolvedValue(seedEntity)
+      seedsRepository.create.mockResolvedValue(seedWithStrain)
 
-      const result = await service.create(userId, dto)
+      const result = await service.create(userId, dto as any)
 
+      expect(ownershipService.assertStrainOwned).toHaveBeenCalledWith(
+        userId,
+        strainEntity.id,
+      )
       expect(dto.toEntity).toHaveBeenCalledWith(userId)
       expect(seedsRepository.create).toHaveBeenCalled()
       expect(result.id).toBe(seedId)
+      expect(result.flavor).toBe(seedFlavor)
+      expect(result.strainName).toBe('Strain A')
+    })
+
+    it('should not create a seed when the strain is not owned', async () => {
+      const dto = {
+        strainId: randomUUID(),
+        toEntity: jest.fn(),
+      }
+
+      ownershipService.assertStrainOwned.mockRejectedValueOnce(
+        new NotFoundException('Strain not found'),
+      )
+
+      await expect(service.create(userId, dto as any)).rejects.toThrow(
+        NotFoundException,
+      )
+      expect(seedsRepository.create).not.toHaveBeenCalled()
     })
   })
 
   describe('update', () => {
     it('should update seed and return DTO', async () => {
-      const name = 'Updated Seed'
       const updateDto = {
-        name: name,
+        name: updatedSeedName,
       }
 
+      seedsRepository.findOne.mockResolvedValue(seedEntity)
       seedsRepository.update.mockResolvedValue({
-        ...seedEntity,
-        name: name,
+        ...seedWithStrain,
+        name: updatedSeedName,
       })
 
       const result = await service.update(userId, seedId, updateDto)
@@ -181,17 +228,70 @@ describe('SeedsService', () => {
         seedId,
         updateDto,
       )
-      expect(result.name).toBe(name)
+      expect(result.name).toBe(updatedSeedName)
+    })
+
+    it('should verify strain ownership and map strainId on update', async () => {
+      const strainId = randomUUID()
+      const updateDto: UpdateSeedDTO = {
+        name: updatedSeedName,
+        strainId,
+      }
+
+      seedsRepository.findOne.mockResolvedValue(seedEntity)
+      seedsRepository.hasActiveDependents.mockResolvedValue(false)
+      seedsRepository.update.mockResolvedValue({
+        ...seedWithStrain,
+        name: updatedSeedName,
+      })
+
+      await service.update(userId, seedId, updateDto)
+
+      expect(ownershipService.assertStrainOwned).toHaveBeenCalledWith(
+        userId,
+        strainId,
+      )
+      expect(seedsRepository.update).toHaveBeenCalledWith(userId, seedId, {
+        name: updatedSeedName,
+        strain: { connect: { id: strainId } },
+      })
     })
   })
 
   describe('softDelete', () => {
-    it('should soft delete seed', async () => {
+    it('should soft delete seed after existence check', async () => {
+      seedsRepository.findOne.mockResolvedValue(seedEntity)
+      seedsRepository.hasActiveDependents.mockResolvedValue(false)
       seedsRepository.softDelete.mockResolvedValue()
 
       await service.softDelete(userId, seedId)
 
+      expect(seedsRepository.findOne).toHaveBeenCalledWith(userId, seedId)
+      expect(seedsRepository.hasActiveDependents).toHaveBeenCalledWith(
+        userId,
+        seedId,
+      )
       expect(seedsRepository.softDelete).toHaveBeenCalledWith(userId, seedId)
+    })
+
+    it('should reject deletion when active plants exist', async () => {
+      seedsRepository.findOne.mockResolvedValue(seedEntity)
+      seedsRepository.hasActiveDependents.mockResolvedValue(true)
+
+      await expect(service.softDelete(userId, seedId)).rejects.toThrow(
+        ConflictException,
+      )
+      expect(seedsRepository.softDelete).not.toHaveBeenCalled()
+    })
+
+    it('should throw NotFoundException when deleting a missing seed', async () => {
+      seedsRepository.findOne.mockResolvedValue(null)
+
+      await expect(service.softDelete(userId, seedId)).rejects.toThrow(
+        NotFoundException,
+      )
+      expect(seedsRepository.hasActiveDependents).not.toHaveBeenCalled()
+      expect(seedsRepository.softDelete).not.toHaveBeenCalled()
     })
   })
 })
