@@ -1,32 +1,41 @@
 import { randomUUID } from 'crypto'
+import { BadRequestException, NotFoundException } from '@nestjs/common'
 import { Test } from '@nestjs/testing'
 import { PlantsService } from './plants.service'
 import { PlantsRepository } from './repository/plants.repository'
 import { PlantGrowthLogRepository } from './repository/plants-growth-log.repository'
+import { OwnershipService } from 'src/common/services/ownership.service'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
 import type { PlantFiltersDTO } from './dto/plant-filter.dto'
 import type { PlantGrowthLogBaseDTO } from './dto/plant-growth-log-base.dto'
 import { CreatePlantDTO } from './dto/create-plant.dto'
 import {
   Plant,
-  PlantGrowthLog,
   PlantGrowthLogType,
   PlantPhase,
+  PlantPropagationType,
+  Seed,
   Strain,
 } from '@prisma/client'
 import { UpdatePlantDTO } from './dto/update-plant.dto'
 import {
+  PlantGrowthLogWithDetails,
+  PlantWithMother,
   PlantWithStrain,
-  PlantWithStrainSeedHarvestLogs,
 } from './repository/plants.repository.types'
 
 describe('PlantsService', () => {
   let service: PlantsService
   let plantsRepository: jest.Mocked<PlantsRepository>
   let growthLogRepository: jest.Mocked<PlantGrowthLogRepository>
+  let ownershipService: jest.Mocked<OwnershipService>
 
+  const plantedDateIso = '2026-01-01T00:00:00.000Z'
+  const expectedHarvestDateIso = '2026-03-01T00:00:00.000Z'
   const userId = randomUUID()
   const plantId = randomUUID()
+  const harvestId = randomUUID()
+  const seedId = randomUUID()
   const growthLogId = randomUUID()
 
   const plantEntity: Plant = {
@@ -36,8 +45,32 @@ describe('PlantsService', () => {
     active: true,
     createdAt: new Date(),
     updatedAt: new Date(),
-    plantedDate: new Date(),
-    expectedHarvest: new Date(),
+    plantedDate: new Date(plantedDateIso),
+    expectedHarvestDate: new Date(expectedHarvestDateIso),
+    expectedFloweringDate: null,
+    floweringDate: null,
+    heightCm: 10,
+    health: 'GOOD',
+    location: 'Tent',
+    notes: null,
+    lightCycle: null,
+    potSize: null,
+    wetWeight: null,
+    dryWeight: null,
+    quality: null,
+    ph: null,
+    ec: null,
+    temperature: null,
+    humidity: null,
+    nutrients: null,
+    training: null,
+    lastWateredAt: null,
+    nextWateringAt: null,
+    propagationType: PlantPropagationType.SEED,
+    harvestId,
+    seedId,
+    motherPlantId: null,
+    imageUrl: null,
   } as Plant
 
   const strainEntity: Strain = {
@@ -47,12 +80,29 @@ describe('PlantsService', () => {
     updatedAt: new Date(),
   } as Strain
 
-  const plantWithStrainEntity: PlantWithStrain = {
-    ...plantEntity,
+  const seedEntity = {
+    id: seedId,
+    name: 'Seed A',
     strain: strainEntity,
+  } as Seed & { strain: Strain }
+
+  const harvestEntity = {
+    id: harvestId,
+    name: 'Harvest A',
   }
 
-  const plantGrowthLogEntity: PlantGrowthLog = {
+  const plantWithStrainEntity: PlantWithStrain = {
+    ...plantEntity,
+    seed: seedEntity,
+    harvest: harvestEntity as any,
+  }
+
+  const plantWithRelations: PlantWithMother = {
+    ...plantWithStrainEntity,
+    motherPlant: null,
+  }
+
+  const plantGrowthLogEntity: PlantGrowthLogWithDetails = {
     id: growthLogId,
     notes: null,
     createdAt: new Date(),
@@ -60,12 +110,12 @@ describe('PlantsService', () => {
     type: PlantGrowthLogType.MEASUREMENT,
     phase: PlantPhase.VEGETATIVE,
     plantId: plantId,
-  } as PlantGrowthLog
-
-  const plantWithStrainAndLogs: PlantWithStrainSeedHarvestLogs = {
-    ...plantEntity,
-    strain: strainEntity,
-    growthLogs: [plantGrowthLogEntity],
+    harvestId,
+    measurementLog: null,
+    nutrientLog: null,
+    pestLog: null,
+    trainingLog: null,
+    treatmentLog: null,
   }
 
   beforeEach(async () => {
@@ -75,9 +125,9 @@ describe('PlantsService', () => {
         {
           provide: PlantsRepository,
           useValue: {
-            findAllWithStrainAndLogs: jest.fn(),
+            findAllWithStrainSeedHarvest: jest.fn(),
             findOne: jest.fn(),
-            findByIdWithAllLogs: jest.fn(),
+            findByIdWithRelations: jest.fn(),
             create: jest.fn(),
             update: jest.fn(),
             softDelete: jest.fn<Promise<void>, [string, string]>(),
@@ -87,6 +137,16 @@ describe('PlantsService', () => {
           provide: PlantGrowthLogRepository,
           useValue: {
             addGrowthLog: jest.fn(),
+            findTimelineForPlant: jest.fn(),
+            findByHarvest: jest.fn(),
+          },
+        },
+        {
+          provide: OwnershipService,
+          useValue: {
+            assertPlantRelationsOwned: jest.fn(),
+            assertHarvestOwned: jest.fn(),
+            assertPlantOwned: jest.fn(),
           },
         },
       ],
@@ -95,6 +155,7 @@ describe('PlantsService', () => {
     service = module.get(PlantsService)
     plantsRepository = module.get(PlantsRepository)
     growthLogRepository = module.get(PlantGrowthLogRepository)
+    ownershipService = module.get(OwnershipService)
   })
 
   describe('findAll', () => {
@@ -104,18 +165,18 @@ describe('PlantsService', () => {
         limit: 10,
       }
 
-      plantsRepository.findAllWithStrainAndLogs.mockResolvedValue({
-        data: [plantWithStrainAndLogs],
+      plantsRepository.findAllWithStrainSeedHarvest.mockResolvedValue({
+        data: [plantWithStrainEntity],
         total: 1,
       })
 
       const result = await service.findAll(userId, filters)
 
-      expect(plantsRepository.findAllWithStrainAndLogs).toHaveBeenCalledWith(
-        userId,
-        filters,
-      )
+      expect(
+        plantsRepository.findAllWithStrainSeedHarvest,
+      ).toHaveBeenCalledWith(userId, filters)
       expect(result.data).toHaveLength(1)
+      expect(result.data[0].strainId).toBe(strainEntity.id)
       expect(result.pagination).toEqual(
         PaginationDTO.mapper(filters.page, filters.limit, 1),
       )
@@ -124,21 +185,66 @@ describe('PlantsService', () => {
 
   describe('findOne', () => {
     it('should return plant details when found', async () => {
-      plantsRepository.findByIdWithAllLogs.mockResolvedValue(
-        plantWithStrainAndLogs as any,
+      plantsRepository.findByIdWithRelations.mockResolvedValue(
+        plantWithRelations,
       )
+      growthLogRepository.findTimelineForPlant.mockResolvedValue({
+        data: [plantGrowthLogEntity],
+        total: 1,
+      })
 
       const result = await service.findOne(userId, plantId)
 
-      expect(plantsRepository.findByIdWithAllLogs).toHaveBeenCalledWith(
+      expect(plantsRepository.findByIdWithRelations).toHaveBeenCalledWith(
         userId,
         plantId,
       )
+      expect(growthLogRepository.findTimelineForPlant).toHaveBeenCalledWith(
+        userId,
+        plantId,
+        harvestId,
+        { page: 1, limit: 10, from: undefined, to: undefined },
+      )
       expect(result.id).toBe(plantId)
+      expect(result.growthLogsPagination).toEqual(
+        PaginationDTO.mapper(1, 10, 1),
+      )
+    })
+
+    it('should apply growth-log pagination and date filters', async () => {
+      plantsRepository.findByIdWithRelations.mockResolvedValue(
+        plantWithRelations,
+      )
+      growthLogRepository.findTimelineForPlant.mockResolvedValue({
+        data: [],
+        total: 42,
+      })
+
+      const result = await service.findOne(userId, plantId, {
+        logsPage: 2,
+        logsLimit: 20,
+        logsFrom: plantedDateIso,
+        logsTo: '2026-02-01T00:00:00.000Z',
+      })
+
+      expect(growthLogRepository.findTimelineForPlant).toHaveBeenCalledWith(
+        userId,
+        plantId,
+        harvestId,
+        {
+          page: 2,
+          limit: 20,
+          from: plantedDateIso,
+          to: '2026-02-01T00:00:00.000Z',
+        },
+      )
+      expect(result.growthLogsPagination).toEqual(
+        PaginationDTO.mapper(2, 20, 42),
+      )
     })
 
     it('should throw error when plant is not found', async () => {
-      plantsRepository.findByIdWithAllLogs.mockResolvedValue(null)
+      plantsRepository.findByIdWithRelations.mockResolvedValue(null)
 
       await expect(service.findOne(userId, plantId)).rejects.toThrow(
         'Plant not found',
@@ -148,20 +254,63 @@ describe('PlantsService', () => {
 
   describe('create', () => {
     it('should create and return plant DTO', async () => {
-      const dto: CreatePlantDTO = {
-        toEntity: jest.fn().mockReturnValue({
-          userId,
-          name: 'Plant A',
-        }),
+      const dto = {
+        seedId,
+        harvestId,
+        propagationType: PlantPropagationType.SEED,
+        plantedDate: plantedDateIso,
+        expectedHarvestDate: expectedHarvestDateIso,
+        toEntity: jest.fn().mockReturnValue({}),
       } as unknown as CreatePlantDTO
 
-      plantsRepository.create.mockResolvedValue(plantWithStrainEntity as any)
+      plantsRepository.create.mockResolvedValue(plantWithStrainEntity)
 
       const result = await service.create(userId, dto)
 
+      expect(ownershipService.assertPlantRelationsOwned).toHaveBeenCalledWith(
+        userId,
+        {
+          seedId,
+          harvestId,
+          motherPlantId: undefined,
+        },
+      )
       expect(dto.toEntity).toHaveBeenCalledWith(userId)
       expect(plantsRepository.create).toHaveBeenCalled()
       expect(result.id).toBe(plantId)
+    })
+
+    it('should not create a plant when a related record is not owned', async () => {
+      const dto = {
+        seedId: randomUUID(),
+        harvestId: randomUUID(),
+        toEntity: jest.fn(),
+      } as unknown as CreatePlantDTO
+
+      ownershipService.assertPlantRelationsOwned.mockRejectedValueOnce(
+        new NotFoundException('Seed not found'),
+      )
+
+      await expect(service.create(userId, dto)).rejects.toThrow(
+        NotFoundException,
+      )
+      expect(plantsRepository.create).not.toHaveBeenCalled()
+    })
+
+    it('should reject a clone without a mother plant', async () => {
+      const dto = {
+        seedId,
+        harvestId,
+        propagationType: PlantPropagationType.CLONE,
+        plantedDate: plantedDateIso,
+        expectedHarvestDate: expectedHarvestDateIso,
+        toEntity: jest.fn(),
+      } as unknown as CreatePlantDTO
+
+      await expect(service.create(userId, dto)).rejects.toThrow(
+        BadRequestException,
+      )
+      expect(plantsRepository.create).not.toHaveBeenCalled()
     })
   })
 
@@ -172,11 +321,11 @@ describe('PlantsService', () => {
         location: location,
       }
 
-      plantsRepository.findOne.mockResolvedValue(plantWithStrainEntity as any)
+      plantsRepository.findOne.mockResolvedValue(plantEntity)
       plantsRepository.update.mockResolvedValue({
         ...plantWithStrainEntity,
-        location: location,
-      } as any)
+        location,
+      })
 
       const result = await service.update(userId, plantId, dto)
 
@@ -184,11 +333,24 @@ describe('PlantsService', () => {
       expect(plantsRepository.update).toHaveBeenCalledWith(userId, plantId, dto)
       expect(result.location).toBe(location)
     })
+
+    it('should reject moving a plant to another harvest', async () => {
+      const dto: UpdatePlantDTO = {
+        harvestId: randomUUID(),
+      }
+
+      plantsRepository.findOne.mockResolvedValue(plantEntity)
+
+      await expect(service.update(userId, plantId, dto)).rejects.toThrow(
+        BadRequestException,
+      )
+      expect(plantsRepository.update).not.toHaveBeenCalled()
+    })
   })
 
   describe('softDelete', () => {
     it('should soft delete plant after existence check', async () => {
-      plantsRepository.findOne.mockResolvedValue(plantEntity as any)
+      plantsRepository.findOne.mockResolvedValue(plantEntity)
       plantsRepository.softDelete.mockResolvedValue(undefined)
 
       await service.softDelete(userId, plantId)
@@ -203,21 +365,86 @@ describe('PlantsService', () => {
       const dto: PlantGrowthLogBaseDTO = {
         toPrismaCreateInput: jest.fn().mockReturnValue({
           plantId,
-          height: 20,
+          harvestId,
         }),
       } as any
 
-      plantsRepository.findOne.mockResolvedValue(plantEntity as any)
-      growthLogRepository.addGrowthLog.mockResolvedValue({
-        id: growthLogId,
-      } as any)
+      plantsRepository.findOne.mockResolvedValue(plantEntity)
+      growthLogRepository.addGrowthLog.mockResolvedValue(plantGrowthLogEntity)
 
       const result = await service.addGrowthLog(userId, plantId, dto)
 
       expect(plantsRepository.findOne).toHaveBeenCalledWith(userId, plantId)
-      expect(dto.toPrismaCreateInput).toHaveBeenCalledWith(plantId)
+      expect(dto.toPrismaCreateInput).toHaveBeenCalledWith({
+        plantId,
+        harvestId,
+      })
       expect(growthLogRepository.addGrowthLog).toHaveBeenCalled()
       expect(result.id).toBe(growthLogId)
+    })
+  })
+
+  describe('harvest growth logs', () => {
+    it('should add a harvest-level log with plant attribution', async () => {
+      const dto: PlantGrowthLogBaseDTO = {
+        toPrismaCreateInput: jest.fn().mockReturnValue({
+          plantId,
+          harvestId,
+        }),
+      } as any
+
+      plantsRepository.findOne.mockResolvedValue(plantEntity)
+      growthLogRepository.addGrowthLog.mockResolvedValue(plantGrowthLogEntity)
+
+      const result = await service.addHarvestGrowthLog(
+        userId,
+        harvestId,
+        plantId,
+        dto,
+      )
+
+      expect(ownershipService.assertHarvestOwned).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+      )
+      expect(dto.toPrismaCreateInput).toHaveBeenCalledWith({
+        plantId,
+        harvestId,
+      })
+      expect(result.id).toBe(growthLogId)
+    })
+
+    it('should reject a plant from another harvest', async () => {
+      const dto = { toPrismaCreateInput: jest.fn() } as any
+      plantsRepository.findOne.mockResolvedValue({
+        ...plantEntity,
+        harvestId: randomUUID(),
+      })
+
+      await expect(
+        service.addHarvestGrowthLog(userId, harvestId, plantId, dto),
+      ).rejects.toThrow(BadRequestException)
+      expect(growthLogRepository.addGrowthLog).not.toHaveBeenCalled()
+    })
+
+    it('should list harvest-level logs', async () => {
+      growthLogRepository.findByHarvest.mockResolvedValue({
+        data: [plantGrowthLogEntity],
+        total: 1,
+      })
+
+      const result = await service.findHarvestGrowthLogs(userId, harvestId, {
+        page: 1,
+        limit: 10,
+      } as any)
+
+      expect(ownershipService.assertHarvestOwned).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+      )
+      expect(result.data).toHaveLength(1)
+      expect(result.data[0].scope).toBe('PLANT')
+      expect(result.pagination).toEqual(PaginationDTO.mapper(1, 10, 1))
     })
   })
 })

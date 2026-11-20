@@ -9,53 +9,79 @@ import {
   TrainingTechnique,
 } from '@prisma/client'
 import { Type } from 'class-transformer'
+import { ApiProperty } from '@nestjs/swagger'
 import {
   IsDateString,
+  IsDefined,
   IsEnum,
+  IsInt,
+  IsNotEmptyObject,
   IsOptional,
   IsString,
+  IsUUID,
+  Max,
+  Min,
   ValidateIf,
   ValidateNested,
   IsBoolean,
-  IsNumber, // Added IsNumber for numeric fields
+  IsNumber,
 } from 'class-validator'
 
 export class MeasurementLogDTO {
   @IsOptional()
-  @IsNumber()
-  heightCm?: number // Corrected name and type
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  heightCm?: number
 
   @IsOptional()
-  @IsNumber()
-  widthCm?: number // Added missing field
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  widthCm?: number
 
   @IsOptional()
-  @IsNumber()
-  nodeCount?: number // Added missing field
-
-  @IsOptional()
-  @IsString()
-  leafColor?: string // Added missing field
-
-  @IsOptional()
-  @IsNumber()
-  vigorScore?: number // Added missing field
-
-  @IsOptional()
-  @IsString()
-  temperature?: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  nodeCount?: number
 
   @IsOptional()
   @IsString()
-  humidity?: string
+  leafColor?: string
 
   @IsOptional()
-  @IsString()
-  ph?: string
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  vigorScore?: number
 
   @IsOptional()
-  @IsString()
-  ec?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(-50)
+  @Max(100)
+  temperature?: number
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  humidity?: number
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(14)
+  ph?: number
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  ec?: number
 }
 
 export class NutrientLogDTO {
@@ -69,6 +95,7 @@ export class NutrientLogDTO {
   @IsString()
   dosage!: string
 
+  @ApiProperty({ enum: NutrientApplicationMethod })
   @IsEnum(NutrientApplicationMethod)
   method!: NutrientApplicationMethod
 
@@ -76,9 +103,11 @@ export class NutrientLogDTO {
   @IsOptional()
   phAdjusted?: boolean
 
-  @IsString()
   @IsOptional()
-  ecValue?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  ecValue?: number
 
   @IsBoolean()
   @IsOptional()
@@ -86,9 +115,11 @@ export class NutrientLogDTO {
 }
 
 export class PestLogDTO {
+  @ApiProperty({ enum: PestType })
   @IsEnum(PestType)
   pestType!: PestType
 
+  @ApiProperty({ enum: PestSeverity })
   @IsEnum(PestSeverity)
   severity!: PestSeverity
 
@@ -109,9 +140,11 @@ export class PestLogDTO {
 }
 
 export class TrainingLogDTO {
+  @ApiProperty({ enum: TrainingTechnique })
   @IsEnum(TrainingTechnique)
   technique!: TrainingTechnique
 
+  @ApiProperty({ enum: TrainingIntensity, required: false })
   @IsEnum(TrainingIntensity)
   @IsOptional()
   intensity?: TrainingIntensity
@@ -122,6 +155,7 @@ export class TrainingLogDTO {
 }
 
 export class TreatmentLogDTO {
+  @ApiProperty({ enum: TreatmentType })
   @IsEnum(TreatmentType)
   treatmentType!: TreatmentType
 
@@ -145,9 +179,11 @@ export class CreatePlantGrowthLogDTO {
   @IsDateString()
   date!: string
 
+  @ApiProperty({ enum: PlantGrowthLogType })
   @IsEnum(PlantGrowthLogType)
   type!: PlantGrowthLogType
 
+  @ApiProperty({ enum: PlantPhase })
   @IsEnum(PlantPhase)
   phase!: PlantPhase
 
@@ -155,12 +191,19 @@ export class CreatePlantGrowthLogDTO {
   @IsString()
   notes?: string
 
+  /** Optional attribution for harvest-level logs. */
+  @IsOptional()
+  @IsUUID()
+  plantId?: string
+
   /* -------------------- MEASUREMENT -------------------- */
 
   @ValidateIf(
     (dto: CreatePlantGrowthLogDTO) =>
       dto.type === PlantGrowthLogType.MEASUREMENT,
   )
+  @IsDefined()
+  @IsNotEmptyObject()
   @ValidateNested()
   @Type(() => MeasurementLogDTO)
   measurementLog?: MeasurementLogDTO
@@ -170,6 +213,8 @@ export class CreatePlantGrowthLogDTO {
   @ValidateIf(
     (dto: CreatePlantGrowthLogDTO) => dto.type === PlantGrowthLogType.NUTRIENTS,
   )
+  @IsDefined()
+  @IsNotEmptyObject()
   @ValidateNested()
   @Type(() => NutrientLogDTO)
   nutrientLog?: NutrientLogDTO
@@ -180,6 +225,8 @@ export class CreatePlantGrowthLogDTO {
     (dto: CreatePlantGrowthLogDTO) =>
       dto.type === PlantGrowthLogType.PEST_ISSUE,
   )
+  @IsDefined()
+  @IsNotEmptyObject()
   @ValidateNested()
   @Type(() => PestLogDTO)
   pestLog?: PestLogDTO
@@ -189,6 +236,8 @@ export class CreatePlantGrowthLogDTO {
   @ValidateIf(
     (dto: CreatePlantGrowthLogDTO) => dto.type === PlantGrowthLogType.TRAINING,
   )
+  @IsDefined()
+  @IsNotEmptyObject()
   @ValidateNested()
   @Type(() => TrainingLogDTO)
   trainingLog?: TrainingLogDTO
@@ -199,6 +248,8 @@ export class CreatePlantGrowthLogDTO {
     (dto: CreatePlantGrowthLogDTO) =>
       dto.type === PlantGrowthLogType.SPECIAL_TREATMENT,
   )
+  @IsDefined()
+  @IsNotEmptyObject()
   @ValidateNested()
   @Type(() => TreatmentLogDTO)
   treatmentLog?: TreatmentLogDTO

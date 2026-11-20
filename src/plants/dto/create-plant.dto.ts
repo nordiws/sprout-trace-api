@@ -4,14 +4,17 @@ import {
   IsInt,
   IsOptional,
   IsString,
+  IsUUID,
+  Min,
 } from 'class-validator'
 import { Prisma } from '@prisma/client'
-import { PlantHealth, PlantStatus } from '@prisma/client'
+import { PlantHealth, PlantPropagationType, PlantStatus } from '@prisma/client'
+import { ApiProperty } from '@nestjs/swagger'
 import { EntityCodePrefix } from 'src/common/enums/entity-code-prefix.enum'
 import { generateCode } from 'src/common/utils/string.util'
 
 export class CreatePlantDTO {
-
+  @ApiProperty({ enum: PlantStatus, required: false })
   @IsOptional()
   @IsEnum(PlantStatus)
   status: PlantStatus
@@ -19,21 +22,25 @@ export class CreatePlantDTO {
   @IsDateString()
   plantedDate: string
 
+  @ApiProperty({ required: false, nullable: true, type: String })
   @IsOptional()
   @IsDateString()
-  floweringDate?: string
+  floweringDate?: string | null
 
   @IsDateString()
   expectedHarvestDate: string
 
+  @ApiProperty({ required: false, nullable: true, type: String })
   @IsOptional()
   @IsDateString()
-  expectedFloweringDate?: string
+  expectedFloweringDate?: string | null
 
   @IsOptional()
   @IsInt()
-  height: number
+  @Min(0)
+  heightCm?: number
 
+  @ApiProperty({ enum: PlantHealth, required: false })
   @IsOptional()
   @IsEnum(PlantHealth)
   health: PlantHealth
@@ -49,19 +56,24 @@ export class CreatePlantDTO {
   @IsString()
   imageUrl?: string
 
-  @IsString()
-  strainId: string
+  @IsUUID()
+  seedId: string
 
-  @IsString()
+  @IsUUID()
   harvestId: string
 
-  @IsString()
-  seedId: string
+  @IsOptional()
+  @IsUUID()
+  motherPlantId?: string
+
+  @ApiProperty({ enum: PlantPropagationType, required: false })
+  @IsOptional()
+  @IsEnum(PlantPropagationType)
+  propagationType?: PlantPropagationType
 
   @IsOptional()
   @IsString()
   lightCycle?: string
-
 
   toEntity(userId: string): Prisma.PlantCreateInput {
     return {
@@ -69,18 +81,23 @@ export class CreatePlantDTO {
       status: this.status || PlantStatus.SEEDLING,
       plantedDate: new Date(this.plantedDate),
       floweringDate: this.floweringDate ? new Date(this.floweringDate) : null,
-      expectedHarvest: new Date(this.expectedHarvestDate),
-      expectedFlowering: this.expectedFloweringDate ? new Date(this.expectedFloweringDate) : null,
-      height: this.height,
-      health: this.health,
+      expectedHarvestDate: new Date(this.expectedHarvestDate),
+      expectedFloweringDate: this.expectedFloweringDate
+        ? new Date(this.expectedFloweringDate)
+        : null,
+      heightCm: this.heightCm,
+      health: this.health ?? PlantHealth.GOOD,
       location: this.location,
       notes: this.notes,
       imageUrl: this.imageUrl,
       lightCycle: this.lightCycle,
+      propagationType: this.propagationType ?? PlantPropagationType.SEED,
       user: { connect: { id: userId } },
-      strain: { connect: { id: this.strainId } },
       harvest: { connect: { id: this.harvestId } },
       seed: { connect: { id: this.seedId } },
+      ...(this.motherPlantId && {
+        motherPlant: { connect: { id: this.motherPlantId } },
+      }),
     }
   }
 }

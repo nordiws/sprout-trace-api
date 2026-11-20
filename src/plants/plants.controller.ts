@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   Query,
@@ -16,12 +17,28 @@ import { CurrentUser } from 'src/auth/decorators/current-user.decorator'
 import { PlantsService } from './plants.service'
 import { PlantGrowthLogDTOFactory } from './dto/plant-growth-log.dto.factory'
 import type { CurrentUserContext } from 'src/auth/types/auth.type'
+import {
+  ApiBearerAuth,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger'
+import { PlantResponseDTO } from './dto/plant-response.dto'
+import { PlantDetailsDTO } from './dto/plant-details.dto'
+import { PlantDTO } from './dto/plant.dto'
+import { PlantDetailsQueryDTO } from './dto/plant-details-query.dto'
+import { PlantGrowthLogDTO } from './dto/plant-growth-log.dto'
 
+@ApiTags('plants')
+@ApiBearerAuth()
 @Controller('plants')
 export class PlantsController {
   constructor(private readonly plantsService: PlantsService) {}
 
   @Get()
+  @ApiOperation({ summary: 'List plants' })
+  @ApiOkResponse({ type: PlantResponseDTO })
   findAll(
     @CurrentUser() user: CurrentUserContext,
     @Query() filters: PlantFiltersDTO,
@@ -30,33 +47,53 @@ export class PlantsController {
   }
 
   @Get(':id')
-  findOne(@CurrentUser() user: CurrentUserContext, @Param('id') id: string) {
-    return this.plantsService.findOne(user.id, id)
+  @ApiOperation({ summary: 'Get plant details' })
+  @ApiOkResponse({ type: PlantDetailsDTO })
+  findOne(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query() filters: PlantDetailsQueryDTO,
+  ) {
+    return this.plantsService.findOne(user.id, id, filters)
   }
 
   @Post()
+  @ApiOperation({ summary: 'Create a plant' })
+  @ApiCreatedResponse({ type: PlantDTO })
   create(@CurrentUser() user: CurrentUserContext, @Body() dto: CreatePlantDTO) {
     return this.plantsService.create(user.id, dto)
   }
 
   @Patch(':id')
+  @ApiOperation({ summary: 'Update a plant' })
+  @ApiOkResponse({ type: PlantDTO })
   update(
     @CurrentUser() user: CurrentUserContext,
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Body() dto: UpdatePlantDTO,
   ) {
     return this.plantsService.update(user.id, id, dto)
   }
 
   @Delete(':id')
-  remove(@CurrentUser() user: CurrentUserContext, @Param('id') id: string) {
+  @ApiOperation({ summary: 'Soft delete a plant' })
+  @ApiOkResponse({ description: 'Plant soft deleted' })
+  remove(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) id: string,
+  ) {
     return this.plantsService.softDelete(user.id, id)
   }
 
   @Post(':id/growth-logs')
+  @ApiOperation({ summary: 'Add a growth log to a plant' })
+  @ApiCreatedResponse({
+    type: PlantGrowthLogDTO,
+    description: 'Growth log created',
+  })
   addGrowthLog(
     @CurrentUser() user: CurrentUserContext,
-    @Param('id') plantId: string,
+    @Param('id', new ParseUUIDPipe()) plantId: string,
     @Body() dto: CreatePlantGrowthLogDTO,
   ) {
     const domainDto = PlantGrowthLogDTOFactory.createFromDTO(dto)

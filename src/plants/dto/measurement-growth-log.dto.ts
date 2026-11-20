@@ -2,26 +2,20 @@ import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
 import {
   PlantGrowthLogBaseDTO,
   CreateInputOptions,
-} from './plant-growth-log-base.dto' // This import now works
+} from './plant-growth-log-base.dto'
 import { PlantGrowthLogType, Prisma } from '@prisma/client'
+import { MeasurementLogDTO } from './create-plant-growth.dto'
 
 export class MeasurementGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  measurementLog!: {
-    heightCm?: number
-    widthCm?: number
-    nodeCount?: number
-    leafColor?: string
-    vigorScore?: number
-    temperature?: string
-    humidity?: string
-    ph?: string
-    ec?: string
-  }
+  measurementLog!: MeasurementLogDTO
 
-  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput { // Already correct, no change needed here
+  toPrismaCreateInput(
+    options: CreateInputOptions,
+  ): Prisma.PlantGrowthLogCreateInput {
+    // Already correct, no change needed here
     this.assertType('MEASUREMENT')
 
     return {

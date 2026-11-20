@@ -1,29 +1,20 @@
-import {
-  NutrientApplicationMethod,
-  PlantGrowthLogType,
-  Prisma,
-} from '@prisma/client'
+import { PlantGrowthLogType, Prisma } from '@prisma/client'
 import {
   CreateInputOptions,
   PlantGrowthLogBaseDTO,
 } from './plant-growth-log-base.dto'
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
+import { NutrientLogDTO } from './create-plant-growth.dto'
 
 export class NutrientGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  nutrientLog!: {
-    nutrientName: string
-    brand?: string
-    dosage: string
-    method: NutrientApplicationMethod
-    phAdjusted?: boolean
-    ecValue?: string
-    runoffObserved?: boolean
-  }
+  nutrientLog!: NutrientLogDTO
 
-  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(
+    options: CreateInputOptions,
+  ): Prisma.PlantGrowthLogCreateInput {
     this.assertType(PlantGrowthLogType.NUTRIENTS)
 
     return {

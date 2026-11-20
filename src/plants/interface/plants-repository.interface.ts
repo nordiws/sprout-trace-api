@@ -1,23 +1,26 @@
 import { Plant, Prisma } from '@prisma/client'
 import { PlantFiltersDTO } from '../dto/plant-filter.dto'
-import { PlantWithStrainSeedHarvestLogs } from '../repository/plants.repository.types'
+import {
+  PlantWithMother,
+  PlantWithSeedStrainHarvest,
+} from '../repository/plants.repository.types'
 import { UpdatePlantDTO } from '../dto/update-plant.dto'
 
 export interface IPlantsRepository {
-  findAllWithStrainAndLogs(
+  findAllWithStrainSeedHarvest(
     userId: string,
     filters: PlantFiltersDTO,
-  ): Promise<{ data: PlantWithStrainSeedHarvestLogs[]; total: number }>
+  ): Promise<{ data: PlantWithSeedStrainHarvest[]; total: number }>
   findOne(userId: string, id: string): Promise<Plant | null>
-  create(data: Prisma.PlantCreateInput): Promise<PlantWithStrainSeedHarvestLogs>
+  create(data: Prisma.PlantCreateInput): Promise<PlantWithSeedStrainHarvest>
   update(
     userId: string,
     id: string,
     data: UpdatePlantDTO,
-  ): Promise<PlantWithStrainSeedHarvestLogs>
+  ): Promise<PlantWithSeedStrainHarvest>
   softDelete(userId: string, id: string): Promise<void>
-  findByIdWithAllLogs(
+  findByIdWithRelations(
     userId: string,
     id: string,
-  ): Promise<PlantWithStrainSeedHarvestLogs | null>
+  ): Promise<PlantWithMother | null>
 }

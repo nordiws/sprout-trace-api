@@ -12,6 +12,25 @@ type PrismaMock = {
   $transaction: jest.Mock
 }
 
+const plantRelations = {
+  seed: {
+    include: {
+      strain: true,
+    },
+  },
+  harvest: true,
+}
+
+const plantDetailsRelations = {
+  ...plantRelations,
+  motherPlant: {
+    select: {
+      id: true,
+      code: true,
+    },
+  },
+}
+
 describe('PlantsRepository', () => {
   let repo: PlantsRepository
   let prisma: PrismaMock
@@ -32,11 +51,14 @@ describe('PlantsRepository', () => {
     repo = new PlantsRepository(prisma as any)
   })
 
-  describe('findAllWithStrainAndLogs', () => {
-    it('should use default pagination', async () => {
+  describe('findAllWithStrainSeedHarvest', () => {
+    it('should use default pagination without loading growth logs', async () => {
       prisma.$transaction.mockResolvedValue([5, [{ id: 'p1' }]])
 
-      const result = await repo.findAllWithStrainAndLogs('user-1', {} as any)
+      const result = await repo.findAllWithStrainSeedHarvest(
+        'user-1',
+        {} as any,
+      )
 
       expect(prisma.plant.count).toHaveBeenCalledWith({
         where: { userId: 'user-1', active: true },
@@ -48,6 +70,12 @@ describe('PlantsRepository', () => {
           skip: 0,
           take: 10,
           orderBy: { createdAt: 'desc' },
+          include: plantRelations,
+        }),
+      )
+      expect(prisma.plant.findMany).not.toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: expect.objectContaining({ growthLogs: expect.anything() }),
         }),
       )
 
@@ -60,7 +88,7 @@ describe('PlantsRepository', () => {
     it('should apply pagination correctly', async () => {
       prisma.$transaction.mockResolvedValue([0, []])
 
-      await repo.findAllWithStrainAndLogs('user-1', {
+      await repo.findAllWithStrainSeedHarvest('user-1', {
         page: 3,
         limit: 20,
       } as any)
@@ -76,7 +104,7 @@ describe('PlantsRepository', () => {
     it('should apply filters correctly', async () => {
       prisma.$transaction.mockResolvedValue([0, []])
 
-      await repo.findAllWithStrainAndLogs('user-1', {
+      await repo.findAllWithStrainSeedHarvest('user-1', {
         status: 'VEG',
         health: 'HEALTHY',
         strainId: 'strain-1',
@@ -91,7 +119,7 @@ describe('PlantsRepository', () => {
             active: true,
             status: 'VEG',
             health: 'HEALTHY',
-            strainId: 'strain-1',
+            seed: { strainId: 'strain-1' },
             harvestId: 'harvest-1',
             OR: [
               { code: { contains: 'room', mode: 'insensitive' } },
@@ -123,7 +151,7 @@ describe('PlantsRepository', () => {
   })
 
   describe('create', () => {
-    it('should create plant', async () => {
+    it('should create plant without loading growth logs', async () => {
       const data = { code: 'P001' } as any
       prisma.plant.create.mockResolvedValue({ id: 'p1' })
 
@@ -131,19 +159,14 @@ describe('PlantsRepository', () => {
 
       expect(prisma.plant.create).toHaveBeenCalledWith({
         data,
-        include: {
-          strain: true,
-          seed: true,
-          harvest: true,
-          growthLogs: true,
-        },
+        include: plantRelations,
       })
       expect(result).toEqual({ id: 'p1' })
     })
   })
 
   describe('update', () => {
-    it('should update plant scoped by user', async () => {
+    it('should update plant scoped by user without loading growth logs', async () => {
       prisma.plant.update.mockResolvedValue({ id: 'p1' })
       const updateData = { notes: 'Updated notes' } as any
 
@@ -158,15 +181,32 @@ describe('PlantsRepository', () => {
         data: expect.objectContaining({
           notes: 'Updated notes',
         }),
-        include: {
-          strain: true,
-          seed: true,
-          harvest: true,
-          growthLogs: true,
-        },
+        include: plantRelations,
       })
 
       expect(result).toEqual({ id: 'p1' })
+    })
+
+    it('should clear nullable dates when null is supplied', async () => {
+      prisma.plant.update.mockResolvedValue({ id: 'p1' })
+
+      await repo.update('user-1', 'p1', {
+        floweringDate: null,
+        expectedFloweringDate: null,
+        lastWateredAt: null,
+        nextWateringAt: null,
+      } as any)
+
+      expect(prisma.plant.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            floweringDate: null,
+            expectedFloweringDate: null,
+            lastWateredAt: null,
+            nextWateringAt: null,
+          }),
+        }),
+      )
     })
   })
 
@@ -187,23 +227,15 @@ describe('PlantsRepository', () => {
     })
   })
 
-  describe('findByIdWithLastLog', () => {
-    it('should include strain and last growth log', async () => {
-      prisma.plant.findUnique.mockResolvedValue({ id: 'p1' })
+  describe('findByIdWithRelations', () => {
+    it('should include seed strain, harvest and mother plant', async () => {
+      prisma.plant.findFirst.mockResolvedValue({ id: 'p1' })
 
-      const result = await repo.findByIdWithLastLog('user-1', 'p1')
+      const result = await repo.findByIdWithRelations('user-1', 'p1')
 
-      expect(prisma.plant.findUnique).toHaveBeenCalledWith({
+      expect(prisma.plant.findFirst).toHaveBeenCalledWith({
         where: { id: 'p1', userId: 'user-1', active: true },
-        include: {
-          strain: true,
-          seed: true,
-          harvest: true,
-          growthLogs: {
-            orderBy: { date: 'desc' },
-            take: 1,
-          },
-        },
+        include: plantDetailsRelations,
       })
 
       expect(result).toEqual({ id: 'p1' })

@@ -1,29 +1,20 @@
-import {
-  Prisma,
-  PestSeverity,
-  PestType,
-  PlantGrowthLogType,
-} from '@prisma/client'
+import { Prisma, PlantGrowthLogType } from '@prisma/client'
 import {
   CreateInputOptions,
   PlantGrowthLogBaseDTO,
 } from './plant-growth-log-base.dto'
 import { IPlantGrowthLogDTO } from '../interface/plant-groth-log.dto.interface'
+import { PestLogDTO } from './create-plant-growth.dto'
 
 export class PestGrowthLogDTO
   extends PlantGrowthLogBaseDTO
   implements IPlantGrowthLogDTO
 {
-  pestLog!: {
-    pestType: PestType
-    severity: PestSeverity
-    affectedArea?: string
-    symptoms: string
-    actionTaken?: string
-    resolved?: boolean
-  }
+  pestLog!: PestLogDTO
 
-  toPrismaCreateInput(options: CreateInputOptions): Prisma.PlantGrowthLogCreateInput {
+  toPrismaCreateInput(
+    options: CreateInputOptions,
+  ): Prisma.PlantGrowthLogCreateInput {
     this.assertType(PlantGrowthLogType.PEST_ISSUE)
 
     return {

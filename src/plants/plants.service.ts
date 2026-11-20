@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common'
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common'
+import { Plant, PlantPropagationType } from '@prisma/client'
 import { PlantsRepository } from './repository/plants.repository'
 import { PlantDetailsDTO } from './dto/plant-details.dto'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
@@ -9,43 +14,106 @@ import { PlantResponseDTO } from './dto/plant-response.dto'
 import { PlantGrowthLogBaseDTO } from './dto/plant-growth-log-base.dto'
 import { UpdatePlantDTO } from './dto/update-plant.dto'
 import { CreatePlantDTO } from './dto/create-plant.dto'
+import { OwnershipService } from 'src/common/services/ownership.service'
+import {
+  DEFAULT_PLANT_LOGS_LIMIT,
+  PlantDetailsQueryDTO,
+} from './dto/plant-details-query.dto'
+import { GrowthLogFilterDTO } from './dto/growth-log-filter.dto'
+import { GrowthLogResponseDTO } from './dto/growth-log-response.dto'
+import { PlantGrowthLogDTO } from './dto/plant-growth-log.dto'
 
 @Injectable()
 export class PlantsService {
   constructor(
     private readonly plantsRepository: PlantsRepository,
     private readonly growthLogRepository: PlantGrowthLogRepository,
+    private readonly ownershipService: OwnershipService,
   ) {}
 
   async findAll(
     userId: string,
     filters: PlantFiltersDTO,
   ): Promise<PlantResponseDTO> {
-    const { data, total } = await this.plantsRepository.findAllWithStrainAndLogs(userId, filters)
+    const { data, total } =
+      await this.plantsRepository.findAllWithStrainSeedHarvest(userId, filters)
     const pagination = PaginationDTO.mapper(filters.page, filters.limit, total)
     return PlantResponseDTO.mapper(
-      data.map(PlantDTO.fromPlantWithStrainSeedHarvestLogs),
+      data.map((plant) => PlantDTO.fromPlantWithSeedStrainHarvest(plant)),
       pagination,
     )
   }
 
-  async findOne(userId: string, id: string): Promise<PlantDetailsDTO> {
-    const response = await this.plantsRepository.findByIdWithAllLogs(userId, id)
-    if (!response) {
+  async findOne(
+    userId: string,
+    id: string,
+    filters: PlantDetailsQueryDTO = {},
+  ): Promise<PlantDetailsDTO> {
+    const plant = await this.plantsRepository.findByIdWithRelations(userId, id)
+    if (!plant) {
       throw new NotFoundException('Plant not found')
     }
-    return PlantDetailsDTO.fromEntity(response)
+
+    const logsPage = filters.logsPage ?? 1
+    const logsLimit = filters.logsLimit ?? DEFAULT_PLANT_LOGS_LIMIT
+    const logs = await this.growthLogRepository.findTimelineForPlant(
+      userId,
+      plant.id,
+      plant.harvestId,
+      {
+        page: logsPage,
+        limit: logsLimit,
+        from: filters.logsFrom,
+        to: filters.logsTo,
+      },
+    )
+    const pagination = PaginationDTO.mapper(logsPage, logsLimit, logs.total)
+
+    return PlantDetailsDTO.fromEntity(plant, logs.data, pagination)
   }
 
   async create(userId: string, dto: CreatePlantDTO) {
+    await this.ownershipService.assertPlantRelationsOwned(userId, {
+      seedId: dto.seedId,
+      harvestId: dto.harvestId,
+      motherPlantId: dto.motherPlantId,
+    })
+
+    this.assertPropagation(dto.propagationType, dto.motherPlantId)
+    this.assertPlantDates({
+      plantedDate: dto.plantedDate,
+      floweringDate: dto.floweringDate,
+      expectedFloweringDate: dto.expectedFloweringDate,
+      expectedHarvestDate: dto.expectedHarvestDate,
+    })
+
     const plant = await this.plantsRepository.create(dto.toEntity(userId))
-    return PlantDTO.fromPlantWithStrainSeedHarvestLogs(plant)
+    return PlantDTO.fromPlantWithSeedStrainHarvest(plant)
   }
 
   async update(userId: string, id: string, dto: UpdatePlantDTO) {
-    await this.getPlant(userId, id)
+    const plant = await this.getPlant(userId, id)
+
+    this.assertProvenanceImmutable(plant, dto)
+    this.assertPropagation(
+      dto.propagationType ?? plant.propagationType,
+      dto.motherPlantId === undefined ? plant.motherPlantId : dto.motherPlantId,
+    )
+    this.assertPlantDates({
+      plantedDate: dto.plantedDate ?? plant.plantedDate,
+      floweringDate:
+        dto.floweringDate === undefined
+          ? plant.floweringDate
+          : dto.floweringDate,
+      expectedFloweringDate:
+        dto.expectedFloweringDate === undefined
+          ? plant.expectedFloweringDate
+          : dto.expectedFloweringDate,
+      expectedHarvestDate: dto.expectedHarvestDate ?? plant.expectedHarvestDate,
+    })
+
     const updatedPlant = await this.plantsRepository.update(userId, id, dto)
-    return PlantDTO.fromPlantWithStrainSeedHarvestLogs(updatedPlant)
+    return PlantDTO.fromPlantWithSeedStrainHarvest(updatedPlant)
   }
 
   async softDelete(userId: string, id: string) {
@@ -57,18 +125,130 @@ export class PlantsService {
     userId: string,
     plantId: string,
     dto: PlantGrowthLogBaseDTO,
-  ) {
+  ): Promise<PlantGrowthLogDTO> {
     const plant = await this.getPlant(userId, plantId)
-    return this.growthLogRepository.addGrowthLog(
+    const growthLog = await this.growthLogRepository.addGrowthLog(
       dto.toPrismaCreateInput({ plantId, harvestId: plant.harvestId }),
     )
+    return PlantGrowthLogDTO.fromEntity(growthLog)
   }
 
-  private async getPlant(userId: string, id: string) {
+  async addHarvestGrowthLog(
+    userId: string,
+    harvestId: string,
+    plantId: string | undefined,
+    dto: PlantGrowthLogBaseDTO,
+  ): Promise<PlantGrowthLogDTO> {
+    await this.ownershipService.assertHarvestOwned(userId, harvestId)
+
+    if (plantId) {
+      const plant = await this.getPlant(userId, plantId)
+      if (plant.harvestId !== harvestId) {
+        throw new BadRequestException(
+          'The plant does not belong to the specified harvest',
+        )
+      }
+    }
+
+    const growthLog = await this.growthLogRepository.addGrowthLog(
+      dto.toPrismaCreateInput({ plantId, harvestId }),
+    )
+    return PlantGrowthLogDTO.fromEntity(growthLog)
+  }
+
+  async findHarvestGrowthLogs(
+    userId: string,
+    harvestId: string,
+    filters: GrowthLogFilterDTO,
+  ): Promise<GrowthLogResponseDTO> {
+    await this.ownershipService.assertHarvestOwned(userId, harvestId)
+
+    const { data, total } = await this.growthLogRepository.findByHarvest(
+      userId,
+      harvestId,
+      filters,
+    )
+    const pagination = PaginationDTO.mapper(filters.page, filters.limit, total)
+
+    return {
+      pagination,
+      data: data.map((log) => PlantGrowthLogDTO.fromEntity(log)),
+    }
+  }
+
+  private async getPlant(userId: string, id: string): Promise<Plant> {
     const plant = await this.plantsRepository.findOne(userId, id)
     if (!plant) {
       throw new NotFoundException('Plant not found')
     }
     return plant
+  }
+
+  private assertProvenanceImmutable(plant: Plant, dto: UpdatePlantDTO): void {
+    if (dto.seedId && dto.seedId !== plant.seedId) {
+      throw new BadRequestException('A plant seed cannot be changed')
+    }
+    if (dto.harvestId && dto.harvestId !== plant.harvestId) {
+      throw new BadRequestException('A plant cannot move to another harvest')
+    }
+    if (dto.propagationType && dto.propagationType !== plant.propagationType) {
+      throw new BadRequestException(
+        'A plant propagation type cannot be changed',
+      )
+    }
+    if (
+      dto.motherPlantId !== undefined &&
+      dto.motherPlantId !== plant.motherPlantId
+    ) {
+      throw new BadRequestException('A plant mother cannot be changed')
+    }
+  }
+
+  private assertPropagation(
+    propagationType: PlantPropagationType | undefined,
+    motherPlantId: string | null | undefined,
+  ): void {
+    const type = propagationType ?? PlantPropagationType.SEED
+
+    if (type === PlantPropagationType.CLONE && !motherPlantId) {
+      throw new BadRequestException('A clone must reference a mother plant')
+    }
+    if (type === PlantPropagationType.SEED && motherPlantId) {
+      throw new BadRequestException(
+        'A seed-grown plant cannot reference a mother plant',
+      )
+    }
+  }
+
+  private assertPlantDates(input: {
+    plantedDate: string | Date
+    floweringDate?: string | Date | null
+    expectedFloweringDate?: string | Date | null
+    expectedHarvestDate: string | Date
+  }): void {
+    const plantedDate = new Date(input.plantedDate)
+    const floweringDate = input.floweringDate
+      ? new Date(input.floweringDate)
+      : null
+    const expectedFloweringDate = input.expectedFloweringDate
+      ? new Date(input.expectedFloweringDate)
+      : null
+    const expectedHarvestDate = new Date(input.expectedHarvestDate)
+
+    if (floweringDate && floweringDate < plantedDate) {
+      throw new BadRequestException(
+        'floweringDate cannot be before plantedDate',
+      )
+    }
+    if (expectedFloweringDate && expectedFloweringDate < plantedDate) {
+      throw new BadRequestException(
+        'expectedFloweringDate cannot be before plantedDate',
+      )
+    }
+    if (expectedHarvestDate < plantedDate) {
+      throw new BadRequestException(
+        'expectedHarvestDate cannot be before plantedDate',
+      )
+    }
   }
 }

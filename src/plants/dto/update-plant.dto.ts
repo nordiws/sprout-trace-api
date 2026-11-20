@@ -1,6 +1,15 @@
-import { PartialType } from '@nestjs/swagger'
+import { ApiProperty, PartialType } from '@nestjs/swagger'
 import { CreatePlantDTO } from './create-plant.dto'
-import { IsEnum, IsOptional, IsString } from 'class-validator'
+import {
+  IsDateString,
+  IsEnum,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator'
+import { Type } from 'class-transformer'
 import { QualityGrade } from '@prisma/client'
 
 export class UpdatePlantDTO extends PartialType(CreatePlantDTO) {
@@ -9,32 +18,48 @@ export class UpdatePlantDTO extends PartialType(CreatePlantDTO) {
   potSize?: string
 
   @IsOptional()
-  @IsString()
-  wetWeight?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  wetWeight?: number
 
   @IsOptional()
-  @IsString()
-  dryWeight?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  dryWeight?: number
 
+  @ApiProperty({ enum: QualityGrade, required: false })
   @IsOptional()
   @IsEnum(QualityGrade)
   quality?: QualityGrade
 
   @IsOptional()
-  @IsString()
-  ph?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(14)
+  ph?: number
 
   @IsOptional()
-  @IsString()
-  ec?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  ec?: number
 
   @IsOptional()
-  @IsString()
-  temperature?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(-50)
+  @Max(100)
+  temperature?: number
 
   @IsOptional()
-  @IsString()
-  humidity?: string
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  humidity?: number
 
   @IsOptional()
   @IsString()
@@ -44,11 +69,13 @@ export class UpdatePlantDTO extends PartialType(CreatePlantDTO) {
   @IsString()
   training?: string
 
+  @ApiProperty({ required: false, nullable: true, type: String })
   @IsOptional()
-  @IsString()
-  lastWatered?: string
+  @IsDateString()
+  lastWateredAt?: string | null
 
+  @ApiProperty({ required: false, nullable: true, type: String })
   @IsOptional()
-  @IsString()
-  nextWatering?: string
+  @IsDateString()
+  nextWateringAt?: string | null
 }

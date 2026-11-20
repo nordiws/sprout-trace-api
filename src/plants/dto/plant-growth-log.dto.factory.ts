@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common'
 import { CreatePlantGrowthLogDTO } from './create-plant-growth.dto'
 import { MeasurementGrowthLogDTO } from './measurement-growth-log.dto'
 import { NutrientGrowthLogDTO } from './nutrient-growth-log.dto'
@@ -40,7 +41,7 @@ export class PlantGrowthLogDTOFactory {
         })
 
       default:
-        throw new Error('Unsupported growth log type')
+        throw new BadRequestException('Unsupported growth log type')
     }
   }
 }

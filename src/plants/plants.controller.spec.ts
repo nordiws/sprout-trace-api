@@ -7,6 +7,7 @@ import type { PlantFiltersDTO } from './dto/plant-filter.dto'
 import type { CreatePlantDTO } from './dto/create-plant.dto'
 import type { UpdatePlantDTO } from './dto/update-plant.dto'
 import type { CreatePlantGrowthLogDTO } from './dto/create-plant-growth.dto'
+import type { PlantDetailsQueryDTO } from './dto/plant-details-query.dto'
 import { PlantGrowthLogDTOFactory } from './dto/plant-growth-log.dto.factory'
 
 /**
@@ -84,14 +85,19 @@ describe('PlantsController', () => {
     expect(result).toEqual(expectedResult)
   })
 
-  it('should call findOne with user id and plant id', async () => {
+  it('should call findOne with user id, plant id and pagination filters', async () => {
     const expectedResult = { id: plantId }
+    const filters: PlantDetailsQueryDTO = {
+      logsPage: 2,
+      logsLimit: 25,
+      logsFrom: '2026-01-01T00:00:00.000Z',
+    }
 
     service.findOne.mockResolvedValue(expectedResult as any)
 
-    const result = await controller.findOne(user, plantId)
+    const result = await controller.findOne(user, plantId, filters)
 
-    expect(service.findOne).toHaveBeenCalledWith(userId, plantId)
+    expect(service.findOne).toHaveBeenCalledWith(userId, plantId, filters)
     expect(result).toEqual(expectedResult)
   })
 
@@ -136,10 +142,10 @@ describe('PlantsController', () => {
 
   it('should create growth log domain dto and call service', async () => {
     const dto: CreatePlantGrowthLogDTO = {
-      height: 20,
+      measurementLog: { heightCm: 20 },
     } as any
 
-    const domainDto = { height: 20, recordedAt: new Date() }
+    const domainDto = { measurementLog: { heightCm: 20 }, date: new Date() }
 
     ;(PlantGrowthLogDTOFactory.createFromDTO as jest.Mock).mockReturnValue(
       domainDto,

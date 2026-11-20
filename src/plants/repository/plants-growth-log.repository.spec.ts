@@ -33,6 +33,13 @@ describe('PlantGrowthLogRepository', () => {
 
       expect(prisma.plantGrowthLog.create).toHaveBeenCalledWith({
         data,
+        include: {
+          measurementLog: true,
+          nutrientLog: true,
+          pestLog: true,
+          trainingLog: true,
+          treatmentLog: true,
+        },
       })
 
       expect(result).toEqual({ id: 'log-1' })
