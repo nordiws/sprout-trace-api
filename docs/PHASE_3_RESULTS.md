@@ -2,7 +2,7 @@
 
 **Date:** 2026-11-03
 **Scope:** IMP-01, IMP-02, IMP-03, IMP-05, IMP-06, IMP-09, IMP-10, IMP-11, IMP-12 from `docs/REFACTORING_WORK_PLAN.md`
-**Status:** Implemented and verified — awaiting review before Phase 4
+**Status:** Completed and verified — Phase 4 followed in `docs/PHASE_4_RESULTS.md`
 
 ---
 
@@ -151,10 +151,10 @@ Policy: **block deletion while active dependents exist.**
 |---|---|
 | E2E | Still requires a live PostgreSQL database and Firebase environment. |
 | Live `openapi.json` snapshot | Requires a runnable DB/Firebase environment; build-time plugin metadata was verified instead. |
-| IMP-04 pagination metadata | Deferred; not part of the approved Phase 3 scope. |
-| IMP-07 `HarvestType` rename | Deferred to the opt-in data-model phase; requires a migration. |
-| IMP-08 numeric normalization | Deferred to the opt-in data-model phase; requires a backfill. |
-| Dropping `Seed.flavorProfile` / `Strain.gennetics` | Destructive migrations; need a data audit and explicit approval. |
+| IMP-04 pagination metadata | Deferred in Phase 3; completed in Phase 8. |
+| IMP-07 `HarvestType` rename | Deferred in Phase 3; completed in Phase 6. |
+| IMP-08 numeric normalization | Deferred in Phase 3; completed in Phase 6. |
+| Dropping `Seed.flavorProfile` / `Strain.gennetics` | Deferred in Phase 3; completed in Phase 7. |
 | Dependency vulnerabilities | The existing audit findings were not addressed in this phase. |
 | Backfilling pre-existing orphans | Requires a production data audit; the new policy blocks new orphans. |
 

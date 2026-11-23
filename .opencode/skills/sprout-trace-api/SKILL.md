@@ -100,9 +100,9 @@ Growth logs are polymorphic and harvest-scoped:
 - **Seed identity and germination:** seeds are unique by `[userId, inscriptionCode]` and `[userId, strainId, batchNumber]`. Germination is derived from active `SEED`-propagated plants (`germinatedCount` and computed `germinationRate`); there are no stored germination columns. A seed's strain cannot change while active plants reference it.
 - Define reusable `include` result shapes in `repository/*.repository.types.ts` (e.g. `PlantWithSeedStrainHarvest`).
 - Use filtered `_count` for list counters (`_count: { select: { plants: { where: { active: true, propagationType: 'SEED' } } } }`) instead of loading child rows.
-- Bound nested detail collections with `take`/`skip` and return pagination metadata.
+- Bound nested detail collections with `take`/`skip` and return pagination metadata: `page`, `limit`, `total`, `totalPages`, `hasNext`, `hasPrevious`.
 - Prefer `connect` for relations in create/update inputs.
-- The Phase 7 migration (`20261107120000_phase7_traceability_model`) is intentionally strict: it aborts on plant/seed strain mismatches, growth-log/harvest mismatches, and duplicate seed identifiers. It is **not applied** to a live database. Its range/ordering checks are `NOT VALID`; run `VALIDATE CONSTRAINT` after cleaning legacy data.
+- The Phase 7 migration (`20261107120000_phase7_traceability_model`) is intentionally strict: it aborts on plant/seed strain mismatches, growth-log/harvest mismatches, and duplicate seed identifiers. It is applied to the current Neon database. Its range/ordering checks were added as `NOT VALID` and are now validated; run `npm run prisma:validate-constraints` after deploying to a fresh environment.
 - Prisma known-request errors are mapped globally by `AllExceptionsFilter` (`P2002 → 409`, `P2025 → 404`, FK/validation errors → `400`). Services may still throw explicit `NotFoundException` / `ConflictException` for domain cases.
 - Error responses use `{ statusCode, error, message, path, requestId, timestamp }`; `LoggingInterceptor` propagates `x-request-id` and logs latency.
 
@@ -148,6 +148,7 @@ npm run test:e2e
 npm run prisma:generate
 npm run prisma:migrate:dev -- --name <name>
 npm run prisma:migrate:deploy
+npm run prisma:validate-constraints
 npm run prisma:validate
 npm run db:seed
 ```
@@ -176,8 +177,8 @@ npm run db:seed
 | Harvest-level growth log | Logs are harvest-scoped; `plantId` is optional attribution and must belong to the same harvest |
 | `HarvestType` values | Use `PHOTOPERIOD` / `AUTOFLOWER`; the old Spanish values were renamed in Phase 6 |
 | Numeric strings | Use the numeric DTO validators and `Decimal` fields; do not reintroduce string parsing in services |
-| Phase 6 migration | `20261104130000_phase6_numeric_normalization_and_harvest_type` has not been applied to a live database; validate it on disposable PostgreSQL and back up before production |
-| Phase 7 migration | `20261107120000_phase7_traceability_model` is strict and has not been applied; fix strain/log/seed duplicates first, then run it and `VALIDATE CONSTRAINT` after cleanup |
+| Phase 6 migration | `20261104130000_phase6_numeric_normalization_and_harvest_type` is applied to the current Neon database; validate it on disposable PostgreSQL and back up before applying to a new production environment |
+| Phase 7 migration | `20261107120000_phase7_traceability_model` is strict and applied to the current Neon database; fix strain/log/seed duplicates first, then run `npm run prisma:validate-constraints` after deploy |
 | `PlantGrowthLog.harvestId` migration | `20260810211230_linking_harvert_to_plant_growth_log` is only safe on an empty table; use expand/contract on populated databases |
 | Cloudinary upload URL | Use `CLOUDINARY_UPLOAD_URL`; it is validated at boot |
 | `whitelist: true` | Un-decorated fields are stripped from requests |

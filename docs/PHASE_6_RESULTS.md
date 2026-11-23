@@ -1,11 +1,11 @@
 # Phase 6 Results — Data-model normalization
 
-**Status:** implemented in the working tree; uncommitted and not applied to a
-live database.
+**Status:** Completed, committed, and applied to the current Neon database on
+2026-11-20. Phase 7 followed in `docs/PHASE_7_RESULTS.md`.
 
 **Scope:** IMP-07 (`HarvestType` rename), IMP-08 (numeric normalization),
 realistic seed fixtures, and explicit decisions for `Plant.harvestId` and the
-`Strain` → `Harvest` relation. No later phase was started.
+`Strain` → `Harvest` relation.
 
 ---
 
@@ -71,10 +71,10 @@ The create DTOs still require `thc`, `cbd`, and `harvestYear`; the nullable
 database columns only accommodate legacy rows whose old text values could not be
 parsed.
 
-> **Important:** the migration was not executed. The Docker Desktop daemon is not
-> running and no local PostgreSQL instance is available. Validate it against a
-> disposable PostgreSQL 16 database and audit production data before applying it.
-> Do not run it against production without explicit approval.
+> **Applied:** the migration was executed against the Neon database
+> `sprout-trace-prd` on 2026-11-20. For a new environment, still validate it
+> against a disposable PostgreSQL 16 database and audit existing data before
+> applying it. Do not run it against production without explicit approval.
 
 ---
 
@@ -143,8 +143,8 @@ duplicates. The script refuses to run when `NODE_ENV=production` unless
 | `npm run test -- --runInBand` | 33/33 suites, 192/192 tests passed |
 | `npm run test:e2e -- --runInBand` | 1/1 suite, 5/5 tests passed |
 | `npm run build` | passed |
-| Migration execution | **not run** — no PostgreSQL/Docker daemon available |
-| `npm run db:seed` | **not run against a database** — no database available; the script type-checks and lints without errors |
+| Migration execution | **applied** to Neon `sprout-trace-prd` on 2026-11-20 |
+| `npm run db:seed` | **not run against the shared database** — deferred; requires explicit approval |
 | Production seed guard | verified: `NODE_ENV=production` without `SEED_DEMO_DATA=true` exits with the expected refusal |
 
 The E2E health failure log is expected: the suite deliberately exercises the
@@ -154,23 +154,27 @@ The E2E health failure log is expected: the suite deliberately exercises the
 
 ## 7. Deferred work
 
-The following are intentionally outside Phase 6:
+The following were outside Phase 6 and were completed in Phase 7:
 
 - Dropping `Seed.flavorProfile` and `Strain.gennetics` after a data audit.
 - Normalizing numeric strings in `GrowthMeasurementLog` and `NutrientLog`
   (`temperature`, `humidity`, `ph`, `ec`, `ecValue`).
 - Normalizing harvest drying/curing fields (`dryingTemperature`,
   `dryingHumidity`, `moistureContent`, `trimLoss`).
+
+Still intentionally deferred:
+
 - Adding a `/api/v2` contract or a compatibility layer.
-- Applying the migration to production or running a production backfill.
+- Running a production backfill; the current Neon database contains disposable
+  test data.
 
 ---
 
 ## 8. Rollback notes
 
 The migration is destructive in the sense that it changes column types and
-drops `NOT NULL`. Before applying it, take a database backup. A rollback would
-need a reverse migration that casts numeric values back to text and restores the
-old enum values; the enum rename can be reversed with `ALTER TYPE ... RENAME
-VALUE`. Because the migration has not been applied anywhere, no live rollback is
-currently needed.
+drops `NOT NULL`. Before applying it to a new environment, take a database
+backup. A rollback would need a reverse migration that casts numeric values back
+to text and restores the old enum values; the enum rename can be reversed with
+`ALTER TYPE ... RENAME VALUE`. The migration is live on the current Neon
+database, so a rollback there requires a tested reverse migration and a backup.

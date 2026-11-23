@@ -316,7 +316,7 @@ All routes are prefixed with `/api/v1`. Every route requires a Firebase Bearer t
 | Strains | `page`, `limit`, `type`, `search` |
 | Harvests | `page`, `limit`, `status`, `harvestType`, `search` |
 
-Pagination defaults: `page = 1`, `limit = 10`, max `100`. Responses wrap data as `{ pagination, data }`.
+Pagination defaults: `page = 1`, `limit = 10`, max `100`. Responses wrap data as `{ pagination, data }`; `pagination` includes `page`, `limit`, `total`, `totalPages`, `hasNext`, and `hasPrevious`.
 
 ### Detail collection filters
 
@@ -482,16 +482,16 @@ These are useful to know before changing code; none are blockers.
 11. **`Harvest` has no `strainId`** — strain association is derived through `Plant.seed.strain`; a harvest can contain multiple strains.
 12. **Plant provenance is required and immutable:** `Plant.seedId` and `Plant.harvestId` are required, and `seedId`, `harvestId`, `propagationType`, and `motherPlantId` cannot change after creation. `PlantGrowthLog.plantId` is optional, so harvest-wide logs are allowed.
 13. **Phase 4 bounded nested reads:** plant/harvest details paginate nested collections and return `*Pagination` metadata; list endpoints no longer load unused growth logs/timelines, and strain lists use filtered `_count`.
-14. **Migration constraints:** `20260810211230_linking_harvert_to_plant_growth_log` adds required `PlantGrowthLog.harvestId` without a default, so it is only safe on an empty table. The Phase 7 migration is intentionally strict and aborts on plant/seed strain mismatches, growth-log/harvest mismatches, or duplicate seed identifiers. None of the Phase 4, Phase 6, or Phase 7 migrations has been applied to a live database.
+14. **Migration constraints:** `20260810211230_linking_harvert_to_plant_growth_log` adds required `PlantGrowthLog.harvestId` without a default, so it is only safe on an empty table. The Phase 7 migration is intentionally strict and aborts on plant/seed strain mismatches, growth-log/harvest mismatches, or duplicate seed identifiers. The Phase 4, Phase 6, and Phase 7 migrations are applied to the current Neon database; all 26 Phase 7 check constraints are validated.
 15. **Seed fixtures:** `npm run db:seed` runs idempotent demo fixtures from `prisma/seed.ts`. It refuses to run in production unless `SEED_DEMO_DATA=true`.
 16. **Numeric normalization:** Phase 6 made `Strain.thc`/`cbd`, `Seed.harvestYear`, `Harvest.totalYield`, and the plant environment/weight fields numeric. Phase 7 normalized growth-log detail measurements, harvest drying/curing fields, and `Seed.daysTillHarvest`. Units are percent, grams, Celsius, percent humidity, and mS/cm for EC. See `docs/PHASE_6_RESULTS.md` and `docs/PHASE_7_RESULTS.md`.
 17. **`HarvestType` vocabulary:** the enum values are now `PHOTOPERIOD` and `AUTOFLOWER`; the old Spanish values no longer exist.
-18. **Phase 7 traceability:** plants derive their strain through their required seed; the denormalized `Plant.strainId` column was removed. The Phase 7 migration is not applied.
+18. **Phase 7 traceability:** plants derive their strain through their required seed; the denormalized `Plant.strainId` column was removed. The Phase 7 migration is applied and its constraints are validated.
 19. **Germination is derived:** `Seed.germinated` and `Seed.germinationRate` were dropped. Responses expose `germinatedCount` (active `SEED`-propagated plants for the seed) and a computed `germinationRate`; clones are excluded.
 20. **Harvest yield is split:** `Harvest.totalYield` is manually entered; details add computed `plantYieldTotal` (sum of active plant `dryWeight`) and `yieldDifference`. Completed harvests require `totalYield`.
 21. **Seed identity:** `Seed` is unique by `[userId, inscriptionCode]` and `[userId, strainId, batchNumber]`. A seed's strain is immutable while active plants reference it.
 22. **Clone rules:** `PlantPropagationType.CLONE` requires `motherPlantId`; `SEED` plants cannot reference a mother. Propagation type and mother are immutable.
-23. **Growth-log integrity:** the Phase 7 trigger enforces plant/harvest consistency for new writes, and the range/ordering checks are `NOT VALID`. Run `VALIDATE CONSTRAINT` after cleaning legacy rows.
+23. **Growth-log integrity:** the Phase 7 trigger enforces plant/harvest consistency for new writes. The range/ordering checks were added as `NOT VALID` and are validated on the current database; fresh environments must run `npm run prisma:validate-constraints` after deployment.
 
 ---
 
@@ -508,4 +508,5 @@ Firebase token → local User → request.user → @CurrentUser().
 
 ---
 
-*Generated from the repository working tree after Phase 7.*
+*Generated from the repository working tree after Phase 8 documentation
+cleanup (2026-11-20).*

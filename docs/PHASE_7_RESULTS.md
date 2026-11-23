@@ -1,12 +1,13 @@
 # Phase 7 Results — Traceability model
 
-**Status:** implemented in the working tree; uncommitted and not applied to a
-live database.
+**Status:** Completed, committed, and applied to the current Neon database on
+2026-11-20. All 26 Phase 7 check constraints were validated after deployment.
+Phase 8 followed in `docs/PHASE_8_RESULTS.md`.
 
 **Scope:** seed provenance for plants, harvest as a collection of plants,
 plant propagation type and clone lineage, derived germination, harvest-scoped
 growth logs, computed harvest yield, remaining numeric normalization, and
-removal of legacy columns. No later phase was started.
+removal of legacy columns.
 
 ---
 
@@ -109,10 +110,11 @@ The migration is intentionally strict: resolve plant/seed strain mismatches,
 growth-log/harvest mismatches, and duplicate seed identifiers **before**
 applying it.
 
-> **Important:** the migration was not executed. The Docker Desktop daemon is not
-> running and no local PostgreSQL instance is available. Validate it against a
-> disposable PostgreSQL 16 database, audit production data, and take a backup
-> before applying it. Do not run it against production without explicit approval.
+> **Applied:** the migration was executed against the Neon database
+> `sprout-trace-prd` on 2026-11-20, followed by validation of all 26 check
+> constraints. For a new environment, validate it against a disposable
+> PostgreSQL 16 database, audit existing data, and take a backup before applying
+> it. Do not run it against production without explicit approval.
 
 ---
 
@@ -232,8 +234,9 @@ The fixtures remain idempotent and refuse to run in production unless
 | `test -- --runInBand` | 33/33 suites, 203/203 tests passed |
 | `test:e2e -- --runInBand` | 1/1 suite, 5/5 tests passed |
 | `build` | passed |
-| Migration execution | **not run** — no PostgreSQL/Docker daemon available |
-| `db:seed` | **not run against a database** — no database available; the script type-checks and lints without errors |
+| Migration execution | **applied** to Neon `sprout-trace-prd` on 2026-11-20 |
+| Phase 7 check constraints | **26/26 validated**, 0 failed, 0 remaining |
+| `db:seed` | **not run against the shared database** — deferred; requires explicit approval |
 
 The E2E health failure log is expected: the suite deliberately exercises the
 `503` readiness path.
@@ -258,17 +261,21 @@ The final contract pass fixed the following frontend-facing gaps:
 
 ## 8. Deferred work and operational notes
 
-- Apply the outstanding Phase 4, Phase 6, and Phase 7 migrations in order on a
-  disposable PostgreSQL 16 database first.
-- Before Phase 7, audit and fix:
+- Phase 4, Phase 6, and Phase 7 migrations are applied to the current Neon
+  database in order.
+- All 26 Phase 7 check constraints are validated. A fresh environment must run
+  `npm run prisma:validate-constraints` after `migrate deploy`.
+- The pre-migration audit still applies to any new database:
   - `Plant.strainId` values that differ from `Seed.strainId`;
   - plant-attributed growth logs whose `harvestId` differs from the plant's;
   - duplicate `[userId, inscriptionCode]` and
     `[userId, strainId, batchNumber]` seed rows.
-- Run `VALIDATE CONSTRAINT` on the new `NOT VALID` checks after legacy data is
-  cleaned.
-- No production backfill or live migration has been run or approved.
-- No commit, branch, or pull request was created for Phase 6 or Phase 7.
+- No production backfill has been run. The current Neon database contains
+  disposable test data.
+- Phase 6 and Phase 7 changes are committed on
+  `feature/open-code-refactors`; no pull request has been created.
+- Demo seed was not run against the shared database; it requires explicit
+  approval.
 
 ---
 
@@ -288,5 +295,5 @@ reverse migration that:
    foreign key/index, the unique seed indexes, and the
    `PlantPropagationType` enum.
 
-Because the migration has not been applied anywhere, no live rollback is
-currently needed.
+Because the migration is live on the current Neon database, a rollback there
+requires a tested reverse migration and a database backup.

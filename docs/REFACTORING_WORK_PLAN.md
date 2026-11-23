@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–6 completed and verified; Phase 6 changes are uncommitted and the migration has not been applied
-**Date:** 2026-11-04
+**Status:** Phases 0–8 completed and verified
+**Date:** 2026-11-23
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`. No later phase is approved.
 
 ---
 
@@ -156,7 +156,7 @@
 | **Problem** | `CreateSeedDTO` writes `flavor`. `SeedDTO` and `SeedItemDTO` read `flavorProfile` (always `null`), so create/list responses lose the flavor. `SeedDetailsDTO` reads `flavor` and also exposes it as `flavorProfile`. The same field has three behaviors. |
 | **Fix** | Choose one canonical field. **Recommended:** keep `flavor` (matches the create DTO and recent commits), remove `flavorProfile` from DTOs, and migrate/drop the column. Update all seed DTOs and specs. |
 | **Decision required** | See §11, Decision 1. |
-| **Phase 2 status** | DTOs now expose only `flavor`. The nullable column remains; dropping it is deferred pending a data audit and explicit approval. |
+| **Phase 2 status** | DTOs now expose only `flavor`. The legacy `flavorProfile` column was dropped in Phase 7. |
 
 ### BUG-03 · `PATCH /seeds/:id` cannot change `strainId` (and bypasses `toEntity`)
 
@@ -238,7 +238,7 @@
 | **Evidence** | `prisma/schema.prisma:34` (`genetics String`) and `:47` (`gennetics String?`) · specs populate `gennetics` |
 | **Problem** | Two near-identical columns; clients cannot tell which is authoritative. `CreateStrainDTO` only writes `genetics`, so `gennetics` is dead data. |
 | **Fix** | Drop `gennetics` (recommended) or migrate its data into `genetics` first. Update specs. |
-| **Phase 2 status** | No application code depends on `gennetics`. The column remains in the schema and fixtures; dropping it is deferred pending a data audit and explicit approval. |
+| **Phase 2 status** | No application code depends on `gennetics`. The legacy column was dropped in Phase 7; use `Strain.genetics`. |
 
 ### BUG-11 · Strain details report `totalHarvests: 0` and the wrong `dateAdded`
 
@@ -543,12 +543,12 @@ Suggested order (dependency-aware):
 6. BUG-02 flavor consolidation (decision required).
 7. BUG-08 pool close + shutdown hooks.
 8. BUG-09 Cloudinary env name.
-9. BUG-10 gennetics code audit (column drop deferred).
+9. BUG-10 gennetics code audit (column dropped in Phase 7).
 10. BUG-11 strain details.
 11. BUG-12 harvest endDate.
 12. BUG-13 seed response shape.
 
-**Exit criteria met:** new regression tests cover each bug; validation-level mistakes now return 4xx. 29/29 suites and 155/155 tests pass; lint and build pass. Destructive column drops for `flavorProfile` and `gennetics` are explicitly deferred.
+**Exit criteria met:** new regression tests cover each bug; validation-level mistakes now return 4xx. 29/29 suites and 155/155 tests pass; lint and build pass. The destructive column drops for `flavorProfile` and `gennetics` were completed in Phase 7.
 **Estimate:** 1.5–2 days.
 
 ---
@@ -565,7 +565,7 @@ Suggested order (dependency-aware):
 5. Define and implement soft-delete cascade policy (IMP-06).
 6. Clean up harvest defaults, strain date type, duplicate log DTOs, dead code (IMP-09 … IMP-12).
 
-**Exit criteria met:** repository interfaces match implementations; the Swagger CLI plugin and controller annotations are enabled; nested timeline/growth-log DTOs are typed; seed DTO dates are ISO strings; the blocking soft-delete policy is tested. 33/33 suites and 175/175 tests pass; lint and build pass. IMP-04 remains deferred; IMP-07 and IMP-08 were completed in Phase 6.
+**Exit criteria met:** repository interfaces match implementations; the Swagger CLI plugin and controller annotations are enabled; nested timeline/growth-log DTOs are typed; seed DTO dates are ISO strings; the blocking soft-delete policy is tested. 33/33 suites and 175/175 tests pass; lint and build pass. IMP-04 is addressed in Phase 8; IMP-07 and IMP-08 were completed in Phase 6.
 **Estimate:** 1.5–2 days.
 
 ---
@@ -616,7 +616,7 @@ pass. **Results:** `docs/PHASE_4_RESULTS.md`.
 
 **Items:** IMP-07, IMP-08, plus any remaining schema debt.
 **Why separate:** requires migrations, backfills, and likely a breaking API change.
-**Status:** completed in the working tree; see `docs/PHASE_6_RESULTS.md`.
+**Status:** completed, committed, and applied; see `docs/PHASE_6_RESULTS.md`.
 
 - Rename `HarvestType` values to `PHOTOPERIOD` / `AUTOFLOWER` (IMP-07).
 - Convert the listed string numeric fields to numeric/decimal (IMP-08).
@@ -625,10 +625,38 @@ pass. **Results:** `docs/PHASE_4_RESULTS.md`.
 - Keep breaking changes under `/api/v1` and document the new units.
 
 **Verification:** 33/33 unit suites (192 tests), 1/1 E2E suite (5 tests), lint,
-TypeScript, Prisma validation/generation, and build pass. The migration was not
-executed because no PostgreSQL/Docker daemon was available.
+TypeScript, Prisma validation/generation, and build pass. The migration was
+applied to Neon `sprout-trace-prd` on 2026-11-20.
 
 **Estimate:** 2–3 days. Do only after Phases 1–5 are stable.
+
+---
+
+### Phase 7 — Traceability model — ✅ implemented, applied, and verified
+
+**Status:** completed, committed, and applied; see
+`docs/PHASE_7_RESULTS.md`.
+**Scope:** seed provenance for plants, harvest as a collection of plants, plant
+propagation and clone lineage, derived germination, harvest-scoped growth logs,
+computed harvest yield, remaining numeric normalization, and removal of legacy
+columns.
+
+**Verification:** 33/33 unit suites (203 tests), 1/1 E2E suite (5 tests), lint,
+TypeScript, Prisma validation/generation, and build pass. The migration and all
+26 check constraints are applied and validated on Neon `sprout-trace-prd`.
+
+---
+
+### Phase 8 — Operational truth and contract polish — ✅ implemented and verified
+
+**Status:** completed and verified; see `docs/PHASE_8_RESULTS.md`.
+**Scope:** documentation cleanup, migration/constraint runbook, IMP-04
+pagination metadata, and small operational corrections. No schema changes or new
+product features.
+
+**Verification:** 34/34 unit suites (210 tests), 1/1 E2E suite (5 tests), lint,
+TypeScript, Prisma validation, build, and `prisma migrate status` pass. The
+constraint script reports zero unvalidated public check constraints.
 
 ---
 
@@ -650,8 +678,8 @@ executed because no PostgreSQL/Docker daemon was available.
 
 | # | Decision | Options | Recommendation |
 |---|---|---|---|
-| 1 | Canonical seed flavor field | `flavor` vs `flavorProfile` | **Keep `flavor`** (Phase 2 DTOs now use only `flavor`); drop `flavorProfile` after a data audit. |
-| 2 | `Strain.gennetics` | Drop vs rename/merge | **Drop** after confirming no production data uses it; otherwise backfill into `genetics`. No code depends on it; column drop deferred. |
+| 1 | Canonical seed flavor field | `flavor` vs `flavorProfile` | **Keep `flavor`** (Phase 2 DTOs now use only `flavor`); `flavorProfile` was dropped in Phase 7. |
+| 2 | `Strain.gennetics` | Drop vs rename/merge | **Drop** after confirming no production data uses it; the column was dropped in Phase 7. Use `Strain.genetics`. |
 | 3 | `HarvestType` values | Keep Spanish vs rename to `PHOTOPERIOD`/`AUTOFLOWER` | **Renamed in Phase 6** with an in-place data migration. |
 | 4 | Cross-tenant checks | Service helper vs repository enforcement | **Service helper + repository `userId` scoping** (defense in depth). |
 | 5 | Numeric normalization | Now vs later | **Implemented in Phase 6** as breaking numeric fields under `/api/v1`; unit conventions are documented. |
@@ -676,7 +704,7 @@ executed because no PostgreSQL/Docker daemon was available.
 | Performance changes alter response shapes | Keep DTO shapes identical; only remove unused includes. |
 | Test rewrites hide regressions | Add regression tests before refactoring each bug (red → green). |
 
-**Rollback:** every phase is a separate PR/commit series; migrations are additive where possible. Phase 6 changes column types and drops `NOT NULL`, so take a backup before applying it and use a reverse migration if needed.
+**Rollback:** every phase is a separate PR/commit series; migrations are additive where possible. Phase 6 changes column types and drops `NOT NULL`, and Phase 7 drops legacy columns and adds constraints. Take a backup before applying either migration and use a tested reverse migration if needed.
 
 ---
 
@@ -687,36 +715,25 @@ executed because no PostgreSQL/Docker daemon was available.
 - The public route set or API version prefix.
 - `HarvestType` enum values, numeric column types, or `Plant.harvestId` requiredness outside the approved Phase 6 scope.
 - RBAC/roles.
-- Any production data migration or backfill, including applying the Phase 6 migration to production.
+- Any production data migration or backfill, including applying the Phase 6 or Phase 7 migrations to a production database.
 
 ---
 
 ## 14. Approval
 
-> Phase 6 was approved and completed; see `docs/PHASE_6_RESULTS.md`. No later
-> phase has been approved.
-
-Reply with one of the following:
-
-- [ ] **Approve Phase 0 only** — baseline and formatting; stop for review.
-- [ ] **Approve Phases 0–2** — security + correctness; defer contracts/performance/tooling.
-- [ ] **Approve Phases 0–5** — everything except data-model normalization (recommended).
-- [ ] **Approve all phases including Phase 6** — including breaking data-model changes.
-- [ ] **Request changes** — tell me which items to add, remove, or reorder.
-
-Also confirm the decisions in §11, especially **Decision 1 (`flavor`)** and **Decision 2 (`gennetics`)**.
+> Phases 0–8 were approved and completed. Phase 8 results are in
+> `docs/PHASE_8_RESULTS.md`. No later phase is approved; a new phase requires a
+> written plan and explicit approval.
 
 ---
 
-## 15. Suggested first PR (if approved)
+## 15. Phase 8 commit sequence (completed)
 
-**Title:** `chore: baseline formatting, lint, and test fixes`
-
-1. `npm install`.
-2. Run `npm run format` and commit alone.
-3. Fix stale `Plant` fixtures in `strains.service.spec.ts` (BUG-07).
-4. Remove the unused `console.log` import (BUG-07).
-5. Run `npm run lint`, `npm run test`, `npm run build`.
-6. Paste the results into the PR.
-
-This gives us a clean, reviewable starting point before any behavior changes.
+1. **docs:** aligned phase results, `PROJECT_MAP.md`, `README.md`, and the
+   project skill with the applied migrations and validated constraints.
+2. **feat(common):** added pagination metadata (`totalPages`, `hasNext`,
+   `hasPrevious`) and tests.
+3. **chore(ops):** added the migration/constraint runbook and
+   `prisma:validate-constraints` script.
+4. **docs:** added `docs/PHASE_8_RESULTS.md` with the final verification counts
+   and seed decision.

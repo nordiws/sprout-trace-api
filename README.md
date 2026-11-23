@@ -12,6 +12,9 @@ Built with **NestJS 11**, **Prisma 7**, **PostgreSQL**, **Firebase Auth**, and
 - Tooling and operations: [`docs/PHASE_5_RESULTS.md`](docs/PHASE_5_RESULTS.md)
 - Data-model normalization: [`docs/PHASE_6_RESULTS.md`](docs/PHASE_6_RESULTS.md)
 - Traceability model: [`docs/PHASE_7_RESULTS.md`](docs/PHASE_7_RESULTS.md)
+- Operations and migrations: [`docs/OPERATIONS.md`](docs/OPERATIONS.md)
+- Phase 8 plan: [`docs/PHASE_8_PLAN.md`](docs/PHASE_8_PLAN.md)
+- Phase 8 results: [`docs/PHASE_8_RESULTS.md`](docs/PHASE_8_RESULTS.md)
 
 ---
 
@@ -45,6 +48,14 @@ npm run prisma:migrate:dev
 
 # 6. Start the API in watch mode
 npm run start:dev
+```
+
+`.env.example` intentionally uses a generic `DATABASE_URL` placeholder so the
+same template works with any PostgreSQL provider. For the local Compose database,
+set:
+
+```text
+postgresql://sprout:sprout@localhost:5432/sprout_trace?schema=public
 ```
 
 The API listens on `http://localhost:3000` by default.
@@ -92,14 +103,15 @@ docker compose up -d postgres
 docker compose ps
 ```
 
-The default `.env.example` database URL matches the Compose service:
+For the Compose service, use:
 
 ```text
 postgresql://sprout:sprout@localhost:5432/sprout_trace?schema=public
 ```
 
-Stop the container with `docker compose down`. Add `-v` to remove the database
-volume as well.
+`.env.example` is generic by design, so replace its `DATABASE_URL` placeholder
+with the URL above when using Docker Compose. Stop the container with
+`docker compose down`. Add `-v` to remove the database volume as well.
 
 ## Scripts
 
@@ -108,7 +120,7 @@ volume as well.
 | `npm run start:dev` | Start NestJS in watch mode |
 | `npm run start:prod` | Run the compiled build |
 | `npm run build` | Compile to `dist/` |
-| `npm run format` | Format `src/` and `test/` with Prettier |
+| `npm run format` | Format `src/`, `test/`, and `scripts/` with Prettier |
 | `npm run lint` | Lint and auto-fix |
 | `npm run lint:ci` | Lint without fixes (CI) |
 | `npm run test` | Unit tests |
@@ -117,6 +129,7 @@ volume as well.
 | `npm run test:e2e` | E2E smoke tests with mocked Prisma/Firebase |
 | `npm run prisma:generate` | Generate the Prisma client |
 | `npm run prisma:validate` | Validate the Prisma schema |
+| `npm run prisma:validate-constraints` | Validate all unvalidated PostgreSQL check constraints |
 | `npm run prisma:format` | Format the Prisma schema |
 | `npm run prisma:migrate:dev` | Apply/create development migrations |
 | `npm run prisma:migrate:deploy` | Apply committed migrations (CI/production) |
@@ -127,7 +140,8 @@ volume as well.
 `db:seed` runs idempotent demo fixtures from `prisma/seed.ts`: a demo user,
 two strains, two seed batches, two harvests, two seed-provenanced plants,
 growth logs, and harvest timeline events. It refuses to run when
-`NODE_ENV=production` unless `SEED_DEMO_DATA=true` is set explicitly.
+`NODE_ENV=production` unless `SEED_DEMO_DATA=true` is set explicitly. Do not run
+it against a shared database without explicit approval; it creates demo data.
 
 ## Testing
 
@@ -171,17 +185,18 @@ migration instead:
 3. Enforce `NOT NULL` and add the foreign key.
 
 The Phase 4 index migration is
-`20261104120000_phase4_performance_indexes`; apply it before deploying the
-updated schema index layout.
+`20261104120000_phase4_performance_indexes`. It is applied to the current Neon
+database (`sprout-trace-prd`) together with the Phase 6 and Phase 7 migrations.
+Use `npm run prisma:migrate:status` to verify any environment before deploying.
 
 ### Phase 6 numeric migration
 
 `20261104130000_phase6_numeric_normalization_and_harvest_type` renames the
 `HarvestType` values and converts the legacy text fields to numeric columns. It
 parses the first numeric token, converts values containing `kg` to grams, and
-stores unparseable values as `NULL`. The migration has **not** been applied to a
-live database; validate it against a disposable PostgreSQL 16 database and take
-a backup before applying it. Unit conventions are documented in
+stores unparseable values as `NULL`. It is applied to the current Neon database.
+For any new environment, validate it against a disposable PostgreSQL 16 database
+and take a backup before applying it. Unit conventions are documented in
 [`docs/PHASE_6_RESULTS.md`](docs/PHASE_6_RESULTS.md).
 
 ### Phase 7 traceability migration
@@ -199,9 +214,16 @@ The migration is intentionally strict. It aborts when:
   `[userId, strainId, batchNumber]` seeds exist.
 
 Resolve those rows before applying it. The new range/ordering checks are added as
-`NOT VALID`; run `VALIDATE CONSTRAINT` after cleaning legacy data. The migration
-has **not** been applied to a live database; see
-[`docs/PHASE_7_RESULTS.md`](docs/PHASE_7_RESULTS.md).
+`NOT VALID`; after applying the migration, run:
+
+```bash
+npm run prisma:validate-constraints
+```
+
+The migration and all 26 check constraints are validated on the current Neon
+database. A fresh database needs the same post-deploy validation step. See
+[`docs/PHASE_7_RESULTS.md`](docs/PHASE_7_RESULTS.md) and
+[`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
 ## API contract notes
 
@@ -226,6 +248,8 @@ has **not** been applied to a live database; see
 - Growth logs are harvest-scoped. `harvestId` is required and `plantId` is
   optional. Use `POST`/`GET /harvests/:id/growth-logs` for harvest-level logs;
   responses include `scope` (`PLANT` or `HARVEST`).
+- Paginated responses include `page`, `limit`, `total`, `totalPages`, `hasNext`,
+  and `hasPrevious`. `totalPages` is `0` for an empty result set.
 - `Plant.wetWeight`/`dryWeight` are numeric grams, `temperature` is Celsius,
   `humidity` is a percentage, and `ec` is mS/cm.
 - Growth-log detail measurements and harvest drying/curing fields are numeric.

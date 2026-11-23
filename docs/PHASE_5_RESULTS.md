@@ -2,7 +2,8 @@
 
 **Date:** 2026-11-04
 **Scope:** TOOL-02 … TOOL-09 from `docs/REFACTORING_WORK_PLAN.md`
-**Status:** Implemented and verified — awaiting approval before Phase 6
+**Status:** Completed and verified — Phase 6 followed in
+`docs/PHASE_6_RESULTS.md`
 
 ---
 
@@ -62,8 +63,8 @@ so it needs no database or Firebase secrets.
 - `db:seed`
 
 `prisma.config.ts` points `migrations.seed` at `ts-node prisma/seed.ts`.
-`prisma/seed.ts` is intentionally a placeholder in Phase 5; realistic fixtures
-remain part of Phase 6.
+`prisma/seed.ts` was a placeholder in Phase 5; Phase 6 replaced it with
+realistic idempotent fixtures.
 
 ### TOOL-04 — Docker Compose for PostgreSQL
 
@@ -138,19 +139,21 @@ Documented the historical migration
 - A populated database needs an expand/contract migration: add nullable,
   backfill, then enforce `NOT NULL` and the foreign key.
 
-The README also notes that the Phase 4 index migration
-`20261104120000_phase4_performance_indexes` must be applied before deploying the
-updated index layout.
+The README documents the Phase 4 index migration
+`20261104120000_phase4_performance_indexes`. It is now applied to the current
+Neon database together with the Phase 6 and Phase 7 migrations.
 
 ---
 
 ## Deferred / known gaps
 
-- Realistic seed fixtures remain Phase 6 work.
-- The Compose file validates, but the service was not started because the Docker
-  Desktop daemon was not running on this machine.
+- Realistic seed fixtures were completed in Phase 6.
+- The Compose file validates, but the service was not started during Phase 5
+  because the Docker Desktop daemon was not running on that machine.
 - Live PostgreSQL/Firebase E2E remains unrun. The CI E2E suite is a mocked smoke
   suite, not a full integration suite.
-- `npm install` still reports 76 vulnerabilities; no dependency upgrades were
-  included in Phase 5.
-- The Phase 4 index migration is committed but not applied to any live database.
+- Dependency vulnerabilities were not upgraded in Phase 5. Phase 8 re-ran the
+  audit: 74 total (2 low, 33 moderate, 35 high, 4 critical); no upgrades were
+  applied.
+- The Phase 4 index migration was applied to the current Neon database in
+  Phase 8 pre-work; see `docs/OPERATIONS.md`.
