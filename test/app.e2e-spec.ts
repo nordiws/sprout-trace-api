@@ -23,6 +23,9 @@ type PlantListResponse = {
     page: number
     limit: number
     total: number
+    totalPages: number
+    hasNext: boolean
+    hasPrevious: boolean
   }
   data: Array<{
     id: string
@@ -177,6 +180,9 @@ describe('Sprout Trace API (e2e)', () => {
       page: 1,
       limit: 10,
       total: 1,
+      totalPages: 1,
+      hasNext: false,
+      hasPrevious: false,
     })
     expect(body.data).toHaveLength(1)
     expect(body.data[0]).toMatchObject({
