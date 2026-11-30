@@ -1,11 +1,18 @@
 # Phase 11 Plan — User profile and settings API
 
-**Status:** Proposed — awaiting approval
+**Status:** Proposed — revised after validation; awaiting approval
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Scope:** backend half of frontend WP-63. Add a `UserSettings` model and
-`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Additive
+`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Change the auth
+guard so a user-edited name is not overwritten on the next request. Additive
 migration only. No password or email mutation endpoints, no seeding.
+
+> **Revision note:** the first draft allowed the auth guard to overwrite a
+> profile name on every request and relied on `@IsOptional()` for fields that
+> must not accept `null`. This revision adds the identity-seeding change,
+> explicit null/whitespace handling, a safe migration workflow, and tests for
+> both.
 
 ---
 
@@ -17,8 +24,10 @@ are disabled, and appearance preferences are static text. `AuthUser` is derived
 from the Firebase token only, and nothing beyond `name`/`email` is persisted.
 
 The `User` model already stores `name`, `email`, and `telephone`, and the auth
-guard keeps `name`/`email` in sync from the verified token on every request. What
-is missing is:
+guard keeps `name`/`email` in sync from the verified token on every request. That
+sync is useful for first login, but it currently overwrites a user-edited name
+on the next request. The profile endpoint therefore requires a guard change as
+well. What is missing is:
 
 - an endpoint to read the current user's profile;
 - an endpoint to update `name` and `telephone`;
@@ -42,6 +51,8 @@ and is intentionally excluded.
 | D4 | `email` is read-only here | Firebase owns it; the auth guard syncs it. |
 | D5 | No password endpoint | Re-authentication belongs to the client SDK; Admin SDK password writes would be a security regression. |
 | D6 | Three routes only | `GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Settings are embedded in the profile response, so no separate GET is needed. |
+| D7 | Firebase seeds `name` only when it is missing | The guard may fill a null name on first login, but it must not overwrite a stored profile name. `email` remains token-synced. |
+| D8 | `null` is rejected for `name` and settings fields | Only `telephone` and `imagePublicId`-style clearable fields accept `null`. `@IsOptional()` alone is not enough because it also skips `null`. |
 
 ---
 
@@ -72,8 +83,8 @@ PATCH /users/me/settings
 
 | Route | Body | Rules |
 |---|---|---|
-| `PATCH /users/me` | `{ name?, telephone? }` | `name` trimmed, 1–120 chars; `telephone` up to 32 chars, `null` clears |
-| `PATCH /users/me/settings` | any subset of the five settings | booleans validated; `language` ∈ `en,es`; `theme` ∈ `light,dark,system`; `unitSystem` ∈ `metric,imperial` |
+| `PATCH /users/me` | `{ name?, telephone? }` | `name` trimmed, 1–120 chars, cannot be `null`; `telephone` up to 32 chars, `null` clears |
+| `PATCH /users/me/settings` | any subset of the five settings | booleans validated; `language` ∈ `en,es`; `theme` ∈ `light,dark,system`; `unitSystem` ∈ `metric,imperial`; `null` is rejected |
 
 - All routes require the Firebase bearer token and are scoped by the current user.
 - Unknown body fields are stripped by the global whitelist pipe.
@@ -112,13 +123,19 @@ model UserSettings {
 
 ### A2. Migration
 
-```powershell
-node ./node_modules/prisma/build/index.js migrate dev --name phase11_user_settings
-```
-
 Expected shape: `CREATE TABLE "UserSettings"`, a unique index on `userId`, and a
 cascading foreign key to `User`. No backfill is required because missing rows are
-treated as defaults. Apply with `migrate deploy` per `docs/OPERATIONS.md`.
+treated as defaults.
+
+Generate the SQL with `migrate diff` or add it as a committed migration, then
+apply it with `migrate deploy` per `docs/OPERATIONS.md`. Do not run
+`migrate dev` against the shared Neon database: it can apply the migration
+immediately and may require a shadow database.
+
+```powershell
+node ./node_modules/prisma/build/index.js migrate deploy
+node ./node_modules/prisma/build/index.js generate
+```
 
 ---
 
@@ -128,14 +145,16 @@ treated as defaults. Apply with `migrate deploy` per `docs/OPERATIONS.md`.
 
 ```ts
 findByIdWithSettings(id: string): Promise<UserWithSettings | null>
-updateProfile(id: string, data: { name?: string | null; telephone?: string | null }): Promise<User>
+updateProfile(id: string, data: { name?: string; telephone?: string | null }): Promise<User>
 findSettings(userId: string): Promise<UserSettings | null>
 upsertSettings(userId: string, data: Partial<UserSettingsInput>): Promise<UserSettings>
 ```
 
 `UserWithSettings` is a local type (`User & { settings: UserSettings | null }`)
 added to `src/users/repository/user.repository.types.ts`, following the pattern
-used by `plants.repository.types.ts`.
+used by `plants.repository.types.ts`. `UserSettingsInput` is the writable subset
+(`emailNotifications`, `pushNotifications`, `language`, `theme`, `unitSystem`);
+define it locally or derive it from the Prisma model.
 
 ### B2. `src/users/repository/user.repository.ts`
 
@@ -144,7 +163,8 @@ used by `plants.repository.types.ts`.
   provided so partial updates stay partial.
 - `findSettings`: `findUnique({ where: { userId } })`.
 - `upsertSettings`: `upsert({ where: { userId }, create: { userId, ...data }, update: data })`.
-  The unique `userId` makes this race-safe.
+  The unique `userId` prevents duplicates. Concurrent first writes can still
+  raise `P2002`; catch and retry the upsert, or accept the rare edge case.
 
 All queries are keyed by the authenticated user's `id`; there is no
 client-supplied user ID anywhere.
@@ -160,13 +180,28 @@ updateSettings(userId: string, dto: UpdateUserSettingsDTO): Promise<UserSettings
 - `getProfile`: load with settings; throw `NotFoundException('User not found')`
   if missing; map a null settings row to defaults via
   `UserSettingsDTO.fromEntity(null)`.
-- `updateProfile`: normalize `name` (trim; reject empty with `400` via DTO) and
-  `telephone` (trim; empty string → `null`), update, then return the full profile
-  with the existing settings.
+- `updateProfile`: normalize `name` (trim; reject empty after trimming) and
+  `telephone` (trim; empty string → `null`), skip the write when no profile keys
+  are supplied, then return the full profile with the existing settings.
 - `updateSettings`: `upsertSettings`, then map to `UserSettingsDTO`.
 
 Add a private `toProfileResponse(user, settings)` helper so all three methods
 return a consistent shape.
+
+### B4. Auth identity seeding
+
+Change `UserService.resolveFromExternalIdentity` and
+`updateIdentityIfNeeded` so the verified token seeds `name` only when the stored
+name is missing:
+
+- an existing user with a non-null `name` is not renamed from the token;
+- an existing user with `name = null` gets the token name once;
+- `email` continues to sync from the verified token;
+- a first login still creates the user with the token name.
+
+This preserves `PATCH /users/me` names across subsequent requests. Add a service
+test for both the “preserve” and “seed once” cases, plus an E2E check that patches
+a name and reads it back with the same token.
 
 ---
 
@@ -192,21 +227,53 @@ Register it in `UserModule` via `controllers: [UsersController]`.
 `update-profile.dto.ts`
 
 ```ts
-@IsOptional() @IsString() @MinLength(1) @MaxLength(120) name?: string
-@IsOptional() @IsString() @MaxLength(32)  telephone?: string | null
+@ValidateIf((_, value) => value !== undefined)
+@Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+@IsString()
+@MinLength(1)
+@MaxLength(120)
+name?: string
+
+@IsOptional()
+@Transform(({ value }) => (typeof value === 'string' ? value.trim() : value))
+@IsString()
+@MaxLength(32)
+telephone?: string | null
 ```
 
-`name` cannot be cleared; `telephone: null` clears the phone number.
+`name` cannot be cleared; `null` fails validation. `telephone: null` clears the
+phone number, and an empty string is normalized to `null` in the service.
 
 `update-user-settings.dto.ts`
 
 ```ts
-@IsOptional() @IsBoolean() emailNotifications?: boolean
-@IsOptional() @IsBoolean() pushNotifications?: boolean
-@IsOptional() @IsIn(['en', 'es'])                    language?: string
-@IsOptional() @IsIn(['light', 'dark', 'system'])     theme?: string
-@IsOptional() @IsIn(['metric', 'imperial'])          unitSystem?: string
+@ValidateIf((_, value) => value !== undefined)
+@IsBoolean()
+emailNotifications?: boolean
+
+@ValidateIf((_, value) => value !== undefined)
+@IsBoolean()
+pushNotifications?: boolean
+
+@ValidateIf((_, value) => value !== undefined)
+@IsIn(['en', 'es'])
+language?: string
+
+@ValidateIf((_, value) => value !== undefined)
+@IsIn(['light', 'dark', 'system'])
+theme?: string
+
+@ValidateIf((_, value) => value !== undefined)
+@IsIn(['metric', 'imperial'])
+unitSystem?: string
 ```
+
+Use `@ValidateIf(... !== undefined)` rather than `@IsOptional()` for these
+fields: `@IsOptional()` skips both `undefined` and `null`, which would let `null`
+reach non-nullable Prisma columns and produce a `500`.
+
+An empty `PATCH /users/me` body is a valid no-op; `updateProfile` should skip the
+Prisma write when no profile keys are supplied.
 
 `user-settings.dto.ts` — response mapper with defaults:
 
@@ -231,9 +298,11 @@ static fromEntity(entity: UserSettings | null): UserSettingsDTO {
 
 ### D1. DTO specs
 
-- profile: accepts name/telephone, rejects non-strings, enforces max length;
+- profile: accepts name/telephone, rejects non-strings, enforces max length,
+  rejects `name: null`, and rejects whitespace-only names after trimming;
 - settings: accepts each valid value, rejects `language: 'fr'`,
-  `theme: 'blue'`, `unitSystem: 'si'`, and non-boolean switches;
+  `theme: 'blue'`, `unitSystem: 'si'`, non-boolean switches, and `null` for every
+  field;
 - empty PATCH body is valid (no-op).
 
 ### D2. Repository spec
@@ -252,6 +321,9 @@ static fromEntity(entity: UserSettings | null): UserSettingsDTO {
 | `updateProfile` trims name and maps empty telephone to `null` | persisted values returned |
 | `updateSettings` partial body | other fields preserved by the upsert |
 | `updateSettings` first write | creates the row with defaults for omitted fields |
+| `resolveFromExternalIdentity` with an existing name | stored name is preserved |
+| `resolveFromExternalIdentity` with `name = null` | token name is seeded once |
+| `updateProfile` with an empty body | no Prisma write |
 
 ### D4. Controller spec
 
@@ -263,14 +335,18 @@ Each route forwards `user.id` and the DTO unchanged (mirrors
 - `GET /users/me` → `200` with profile and default settings.
 - `PATCH /users/me` `{ name: 'New' }` → `200`, `prisma.user.update` called with
   only `name`.
+- `GET /users/me` after that patch, with the same token, still returns `New`
+  (the guard does not overwrite it).
+- `PATCH /users/me` `{ name: null }` and `{ name: '   ' }` → `400`.
 - `PATCH /users/me/settings` `{ theme: 'dark' }` → `200`, `userSettings.upsert`
   called with `update: { theme: 'dark' }`.
-- `PATCH /users/me/settings` `{ theme: 'blue' }` → `400`.
+- `PATCH /users/me/settings` `{ theme: 'blue' }` and `{ theme: null }` → `400`.
 - `GET /users/me` without a token → `401`.
 
 The e2e Prisma mock needs a `userSettings` entry (`findUnique`, `upsert`), and
 the `user` fixture should include `settings: null` so the default path is
-exercised.
+exercised. For the name-persistence check, use a mutable user fixture so the
+second request's guard sees the value written by the first request.
 
 ---
 
@@ -307,6 +383,7 @@ node ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json
 node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test,scripts}/**/*.ts"
 node ./node_modules/@nestjs/cli/bin/nest.js build
 node ./node_modules/prisma/build/index.js validate
+node ./node_modules/prisma/build/index.js generate
 node ./node_modules/prisma/build/index.js migrate status
 ```
 
@@ -315,17 +392,20 @@ Manual check on a disposable/staging database:
 1. `GET /users/me` returns defaults for a user with no settings row.
 2. `PATCH /users/me/settings` persists each field; a second GET reflects it.
 3. `PATCH /users/me` updates `name` and clears `telephone` with `null`.
-4. Invalid `theme`, `language`, or `unitSystem` returns `400`.
-5. A second user's request never sees or mutates the first user's settings.
+4. A second GET with the same token still shows the updated name.
+5. Invalid `theme`, `language`, `unitSystem`, or `null` values return `400`.
+6. A second user's request never sees or mutates the first user's settings.
 
 ---
 
 ## 10. Commit sequence
 
-1. `feat(users): add profile and settings endpoints` — schema, migration,
+1. `fix(auth): seed user names only when missing` — guard/service behavior and
+   tests.
+2. `feat(users): add profile and settings endpoints` — schema, migration,
    repository, service, controller, DTOs.
-2. `test(users): cover profile and settings contracts` — unit and e2e tests.
-3. `docs: add Phase 11 plan and results` — docs updates.
+3. `test(users): cover profile and settings contracts` — unit and e2e tests.
+4. `docs: add Phase 11 plan and results` — docs updates.
 
 ---
 
@@ -347,5 +427,8 @@ Manual check on a disposable/staging database:
 | `localStorage` and server disagree on language/theme | Server wins on login; `localStorage` is only a cache. Documented in the cross-repo note. |
 | Enum-like strings drift from the frontend | `@IsIn` lists are the contract; invalid values fail fast with `400`. |
 | Firebase email change not reflected | The auth guard already re-syncs `email` from each verified token. |
+| Profile name reverts on the next request | Guard seeds `name` only when missing; a persistence test covers it (D7). |
+| `null` reaches a non-nullable column | `@ValidateIf` rejects `null` for name and settings; tests cover it (D8). |
 | Partial update overwrites unrelated fields | Upsert uses `data` only, and profile updates pass provided keys only. |
+| Concurrent first settings writes | The unique `userId` prevents duplicates; catch a rare `P2002` and retry the upsert if needed. |
 | Migration rollback | The table is additive; dropping it is safe. Export settings first if they matter. |

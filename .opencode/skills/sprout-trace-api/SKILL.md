@@ -120,7 +120,9 @@ Growth logs are polymorphic and harvest-scoped:
 ## Media
 
 - `MediaService` injects the `'MEDIA_PROVIDER'` token; `CloudinaryProvider` is the implementation.
-- `GET /media/signature/:folder` validates the folder against `MediaFolder`.
+- `GET /media/signature/:folder` validates the folder against `MediaFolder` and returns a folder scoped to the authenticated user: `<folder>/<userId>`.
+- `CloudinaryProvider.deleteAsset(publicId)` removes replaced or soft-deleted plant images. Cleanup is best-effort and must never fail the request.
+- `Plant.imagePublicId` stores the Cloudinary public ID; a non-null value must start with `plants/<userId>/`.
 - To swap providers, implement `IMediaProvider` and change the `useClass` in `media.module.ts`.
 - The provider reads `CLOUDINARY_UPLOAD_URL`, which is validated at boot and documented in `.env.example`.
 

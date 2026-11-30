@@ -1,11 +1,12 @@
 # Phase 10 Plan — Persisted image public IDs and Cloudinary cleanup
 
-**Status:** Proposed — awaiting approval
+**Status:** Implemented and verified — see `docs/PHASE_10_RESULTS.md`
 **Date:** 2026-11-30
+**Implemented:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Scope:** persist `Plant.imagePublicId`, scope upload folders per user, and
 delete replaced/soft-deleted Cloudinary assets. Additive migration only. No
-seeding, no destructive change, no provider change.
+seeding, no destructive change, and no provider switch.
 
 ---
 
@@ -39,7 +40,7 @@ Two related risks are handled here as well:
 | # | Decision | Rationale |
 |---|---|---|
 | D1 | Store `imagePublicId` on `Plant` only | `Plant` is the only model with `imageUrl`; replicate the pattern if images are added elsewhere. |
-| D2 | Sign uploads into a per-user folder `plants/{userId}` | Makes cleanup safe and attributable. The frontend already uploads to the `folder` returned by the signature endpoint, so no frontend change is required. |
+| D2 | Sign uploads into a per-user folder `<folder>/{userId}` | Makes cleanup safe and attributable. The frontend uploads to the `folder` returned by the signature endpoint, so no frontend upload-path change is required. |
 | D3 | Reject public IDs outside `plants/{userId}/` with `400` | Prevents deleting another tenant's asset. No legacy IDs exist because `imagePublicId` was never persisted. |
 | D4 | Cleanup is post-commit and best-effort | Log and continue on Cloudinary failure; never roll back a successful DB write. |
 | D5 | Delete the previous asset on replacement, and the current asset on soft-delete | There is no restore endpoint, so soft-delete is final from the user's perspective. |
@@ -55,8 +56,8 @@ PATCH  /plants/:id        imagePublicId?: string | null
 GET    /plants            data[].imagePublicId?: string
 GET    /plants/:id        imagePublicId?: string
 
-GET    /media/signature/plants
-       -> folder: "plants/<userId>"   (was "plants")
+GET    /media/signature/:folder
+       -> folder: "<folder>/<userId>"   (was "<folder>")
 ```
 
 - `imagePublicId` is optional; omitting it keeps current behaviour.
@@ -85,20 +86,22 @@ No index is needed: rows are always read by `id`/`userId`.
 
 ### A2. Migration
 
-Generate with Prisma rather than hand-writing:
-
-```powershell
-node ./node_modules/prisma/build/index.js migrate dev --name phase10_plant_image_public_id
-```
-
-Expected SQL is a single additive statement:
+The migration is a single additive statement:
 
 ```sql
 ALTER TABLE "Plant" ADD COLUMN "imagePublicId" TEXT;
 ```
 
-This is non-destructive and needs no backfill. Apply with `migrate deploy` per
-`docs/OPERATIONS.md`; do not use `db push`.
+It is non-destructive and needs no backfill. Apply with `migrate deploy` per
+`docs/OPERATIONS.md`; do not use `db push`. Do not run `migrate dev` against the
+shared Neon database: it can apply the migration immediately and may require a
+shadow database. Generate the SQL with `migrate diff` or add it as a committed
+migration, then run:
+
+```powershell
+node ./node_modules/prisma/build/index.js migrate deploy
+node ./node_modules/prisma/build/index.js generate
+```
 
 ---
 
@@ -230,7 +233,7 @@ an orphan asset (acceptable); a failed write never deletes anything.
 
 ### D4. Media specs
 
-- Signature is signed for `plants/<userId>` and the scoped folder is returned.
+- Signature is signed for `<folder>/<userId>` and the scoped folder is returned.
 - `deleteAsset` delegates to the provider.
 - Controller passes the authenticated user ID.
 
@@ -261,8 +264,10 @@ calls.
 | `docs/PHASE_10_PLAN.md` | Add this plan. |
 | `docs/PHASE_10_RESULTS.md` | Add after implementation with verification counts. |
 | `docs/PROJECT_MAP.md` | Add `imagePublicId` to the `Plant` model row; note the per-user signature folder under the media section. |
-| `docs/REFACTORING_WORK_PLAN.md` | Status → Phases 0–9 complete, 10–11 proposed; add the Phase 10 section. |
+| `docs/REFACTORING_WORK_PLAN.md` | Status → Phase 10 complete; add the Phase 10 section and commit sequence. |
 | `docs/OPERATIONS.md` | Note that the migration is additive and that asset deletion is irreversible. |
+| `README.md` | Add the Phase 10 migration and image-public-ID contract notes. |
+| `.opencode/skills/sprout-trace-api/SKILL.md` | Document the scoped media folder, deletion, and `imagePublicId`. |
 
 ### Cross-repo note (frontend repository)
 
@@ -286,6 +291,7 @@ node ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json
 node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test,scripts}/**/*.ts"
 node ./node_modules/@nestjs/cli/bin/nest.js build
 node ./node_modules/prisma/build/index.js validate
+node ./node_modules/prisma/build/index.js generate
 node ./node_modules/prisma/build/index.js migrate status
 ```
 

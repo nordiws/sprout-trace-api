@@ -49,6 +49,16 @@ node ./node_modules/prisma/build/index.js migrate deploy
 
 Do not use `prisma db push` against staging or production.
 
+After a schema change, regenerate the client so TypeScript sees the new fields:
+
+```powershell
+node ./node_modules/prisma/build/index.js generate
+```
+
+Phase 10 adds a nullable `Plant.imagePublicId` column. It is additive and needs
+no backfill. The phase also deletes replaced and soft-deleted Cloudinary assets;
+that deletion is irreversible, and there is no restore endpoint.
+
 After deployment, run the constraint validation in section 4.
 
 ---
@@ -118,6 +128,7 @@ database without explicit approval.
 
 ```powershell
 node ./node_modules/prisma/build/index.js validate
+node ./node_modules/prisma/build/index.js generate
 node ./node_modules/eslint/bin/eslint.js "{src,apps,libs,test,scripts}/**/*.ts"
 node ./node_modules/jest/bin/jest.js --runInBand
 node ./node_modules/jest/bin/jest.js --config ./test/jest-e2e.json --runInBand
@@ -139,13 +150,16 @@ Phase 6 and Phase 7 are destructive migrations:
 A rollback requires a reverse migration and a database backup. Do not attempt a
 manual rollback on a live database without a tested reverse migration.
 
+Phase 10 is additive: dropping `Plant.imagePublicId` is safe, but Cloudinary
+assets deleted by the cleanup path cannot be restored.
+
 ---
 
 ## 8. Current verified state
 
-As of 2026-11-23, the Neon database `sprout-trace-prd` has:
+As of 2026-11-30, the Neon database `sprout-trace-prd` has:
 
-- all 12 migrations applied;
+- all 13 migrations applied;
 - all 26 Phase 7 check constraints validated;
 - `prisma migrate status` reporting `Database schema is up to date!`;
 - demo seed not run.

@@ -225,6 +225,13 @@ database. A fresh database needs the same post-deploy validation step. See
 [`docs/PHASE_7_RESULTS.md`](docs/PHASE_7_RESULTS.md) and
 [`docs/OPERATIONS.md`](docs/OPERATIONS.md).
 
+### Phase 10 image migration
+
+`20261130120000_phase10_plant_image_public_id` adds the nullable
+`Plant.imagePublicId` column. It is additive and needs no backfill. Replaced and
+soft-deleted Cloudinary assets are deleted by the API; that deletion is
+irreversible. See [`docs/PHASE_10_RESULTS.md`](docs/PHASE_10_RESULTS.md).
+
 ## API contract notes
 
 - `HarvestType` values are `PHOTOPERIOD` and `AUTOFLOWER`.
@@ -243,6 +250,9 @@ database. A fresh database needs the same post-deploy validation step. See
   `propagationType`, and `motherPlantId` are immutable after creation.
 - A plant's strain is derived through `Plant.seed.strain`; there is no
   `Plant.strainId`.
+- `Plant.imagePublicId` is optional and must use the `plants/<userId>/` prefix.
+  `GET /media/signature/:folder` returns a folder scoped to the authenticated
+  user as `<folder>/<userId>`.
 - `Plant.propagationType` is `SEED` or `CLONE`. Clones require
   `motherPlantId`; seed-grown plants cannot reference a mother.
 - Growth logs are harvest-scoped. `harvestId` is required and `plantId` is

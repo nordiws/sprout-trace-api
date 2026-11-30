@@ -203,7 +203,7 @@ Every response includes an `x-request-id` header. Error responses use
 | `Seed` | Seed batch and plant provenance | `code`, `nombreCultivar`, `country`, `harvestYear` (integer), `daysTillHarvest` (integer), `totalSeeds`; unique `[userId, inscriptionCode]` and `[userId, strainId, batchNumber]`; → `Strain`, `User` |
 | `Harvest` | Harvest cycle / collection of plants | `code`, `status`, `harvestType` (`PHOTOPERIOD`/`AUTOFLOWER`), dates, manual `totalYield` (grams), drying/curing/quality fields; → `User` |
 | `HarvestTimeline` | Harvest event log | `date`, `event` (`HarvestTimelineEvent`), `description`, `createdAt` |
-| `Plant` | Individual plant | `code`, `status`, `health`, `plantedDate`, `expectedHarvestDate`, `heightCm`, pH/EC/temperature/humidity, wet/dry weight (grams), `propagationType`, `motherPlantId`; required → `Seed`, `Harvest`; strain derived through `Seed`; → `User` |
+| `Plant` | Individual plant | `code`, `status`, `health`, `plantedDate`, `expectedHarvestDate`, `heightCm`, pH/EC/temperature/humidity, wet/dry weight (grams), `propagationType`, `motherPlantId`, `imageUrl`, `imagePublicId`; required → `Seed`, `Harvest`; strain derived through `Seed`; → `User` |
 | `PlantGrowthLog` | Harvest-scoped polymorphic growth event | `date`, `type`, `phase`, `notes`, `harvestId` (required), `plantId` (optional attribution), `createdAt` |
 | `GrowthMeasurementLog` | 1:1 detail for `MEASUREMENT` | `heightCm`/width/nodes/color/vigor/env, `createdAt` |
 | `NutrientLog` | 1:1 detail for `NUTRIENTS` | nutrient, brand, dosage, method, pH/EC |
@@ -303,7 +303,7 @@ All routes are prefixed with `/api/v1`. Every route requires a Firebase Bearer t
 | GET | `/harvests/:id/growth-logs` | List growth logs for a harvest (optional `plantId` filter) | Yes |
 | GET | `/metadata/harvest-timeline-events` | List timeline enum values | Yes |
 | GET | `/metadata/enums` | List every domain enum value | Yes |
-| GET | `/media/signature/:folder` | Cloudinary upload signature | Yes |
+| GET | `/media/signature/:folder` | Cloudinary upload signature scoped to `<folder>/<userId>` | Yes |
 | GET | `/swagger-ui` | Swagger UI | — |
 | GET | `/openapi.json` | OpenAPI document | — |
 
@@ -400,9 +400,11 @@ Use `@Public()` on a controller or handler to bypass the guard.
 ## 9. Media flow
 
 - `GET /media/signature/:folder` validates `folder` against `MediaFolder` (`plants`, `seeds`, `strains`, `harvests`, `avatars`).
+- The signature endpoint scopes the returned folder to the authenticated user: `<folder>/<userId>`.
 - `MediaService` delegates to the injected `'MEDIA_PROVIDER'` token.
 - `CloudinaryProvider` signs `{ timestamp, folder }` with SHA-256 and returns `{ signature, timestamp, folder, uploadUrl, apiKey }`.
 - The client uploads directly to Cloudinary with that signature.
+- `CloudinaryProvider.deleteAsset(publicId)` removes replaced or soft-deleted plant images; cleanup is best-effort and never fails the request.
 
 ---
 

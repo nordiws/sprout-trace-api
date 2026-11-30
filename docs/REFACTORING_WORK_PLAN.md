@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–9 completed and verified; Phases 10–11 proposed and awaiting approval
+**Status:** Phases 0–10 completed and verified; Phase 11 proposed (revised) and awaiting approval
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`. Phases 10 and 11 are proposed in `docs/PHASE_10_PLAN.md` and `docs/PHASE_11_PLAN.md`. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`. Phase 11 is proposed in `docs/PHASE_11_PLAN.md` (revised after validation) and has not started. No later phase is approved.
 
 ---
 
@@ -677,37 +677,41 @@ TypeScript, Prisma validation, and build pass. No migration was required.
 
 ---
 
-### Phase 10 — Persisted image public IDs and Cloudinary cleanup — 📋 proposed
+### Phase 10 — Persisted image public IDs and Cloudinary cleanup — ✅ implemented and verified
 
-**Status:** proposed; awaiting approval. See `docs/PHASE_10_PLAN.md`.
+**Status:** completed and verified; see `docs/PHASE_10_RESULTS.md`.
 **Scope:** persist `Plant.imagePublicId`, sign uploads into per-user folders
-(`plants/{userId}`), and delete replaced or soft-deleted Cloudinary assets.
-Additive migration only; no seeding and no provider change.
+(`<folder>/{userId}`), and delete replaced or soft-deleted Cloudinary assets.
+Additive migration only; no seeding and no provider switch.
 
-**Why:** plant create/update accept `imageUrl` only, and `whitelist: true` strips
-`imagePublicId`, so the API cannot delete or replace an asset. The frontend
-already sends and reads the field.
+**Why:** plant create/update accepted `imageUrl` only, and `whitelist: true`
+stripped `imagePublicId`, so the API could not delete or replace an asset. The
+frontend already sends and reads the field.
 
-**Exit criteria:** `imagePublicId` round-trips through create/update/list/detail,
-foreign-folder IDs return `400`, cleanup runs after commit without failing the
-request, and unit/E2E tests cover replace, clear, and soft-delete paths.
+**Verification:** 35/35 unit suites (227 tests), 1/1 E2E suite (12 tests), lint,
+TypeScript, Prisma validation, build, and `prisma migrate status` pass. The
+additive migration is applied (13 total); no seed was run.
 
 ---
 
-### Phase 11 — User profile and settings API — 📋 proposed
+### Phase 11 — User profile and settings API — 📋 proposed (revised)
 
-**Status:** proposed; awaiting approval. See `docs/PHASE_11_PLAN.md`.
+**Status:** proposed and revised after validation; awaiting approval. See
+`docs/PHASE_11_PLAN.md`.
 **Scope:** backend half of frontend WP-63. Add a 1:1 `UserSettings` model and
-`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Additive
+`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Change the auth
+guard so a user-edited name is not overwritten on the next request. Additive
 migration only; no password or email mutation endpoints.
 
 **Why:** the settings page is a shell because the API has no profile or
-preference endpoints. Firebase owns email and password; the auth guard already
-syncs identity fields.
+preference endpoints. Firebase owns email and password. The guard currently
+re-syncs `name` on every request, so the profile endpoint needs the
+seed-only-when-missing change before it can persist a name.
 
 **Exit criteria:** profile and settings round-trip per user, reads return
-defaults when no row exists, invalid preference values return `400`, and unit/E2E
-tests cover defaults, partial updates, and cross-user isolation.
+defaults when no row exists, invalid or `null` preference values return `400`,
+the profile name survives subsequent requests, and unit/E2E tests cover defaults,
+partial updates, name persistence, and cross-user isolation.
 
 ---
 
@@ -772,11 +776,11 @@ tests cover defaults, partial updates, and cross-user isolation.
 
 ## 14. Approval
 
-> Phases 0–9 were approved and completed. Phase 9 results are in
-> `docs/PHASE_9_RESULTS.md`. **Phases 10 and 11 are proposed** in
-> `docs/PHASE_10_PLAN.md` and `docs/PHASE_11_PLAN.md` and have not started; they
-> begin only after explicit approval. Any later phase requires a written plan and
-> explicit approval.
+> Phases 0–10 were approved and completed. Phase 9 results are in
+> `docs/PHASE_9_RESULTS.md`; Phase 10 results are in
+> `docs/PHASE_10_RESULTS.md`. **Phase 11 is proposed and revised** in
+> `docs/PHASE_11_PLAN.md` and has not started; it begins only after explicit
+> approval. Any later phase requires a written plan and explicit approval.
 
 ---
 
@@ -799,3 +803,22 @@ tests cover defaults, partial updates, and cross-user isolation.
    repository, and test coverage.
 2. **docs:** added the Phase 9 plan and results and updated the project map and
    work plan.
+
+---
+
+## 17. Phase 10 commit sequence (completed)
+
+1. **feat(media):** scoped upload signatures per user and added asset deletion.
+2. **feat(plants):** persisted image public IDs, added the additive migration,
+   and cleaned up replaced or soft-deleted Cloudinary assets.
+3. **docs:** added the Phase 10 results, updated the project map and operations
+   runbook, and revised the Phase 11 plan.
+
+---
+
+## 18. Phase 11 commit sequence (proposed)
+
+1. **fix(auth):** seed user names only when missing.
+2. **feat(users):** add profile and settings endpoints, schema, and migration.
+3. **test(users):** cover profile and settings contracts.
+4. **docs:** add the Phase 11 results and update the project map and work plan.
