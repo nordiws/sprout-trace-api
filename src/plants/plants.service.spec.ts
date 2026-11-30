@@ -5,6 +5,7 @@ import { PlantsService } from './plants.service'
 import { PlantsRepository } from './repository/plants.repository'
 import { PlantGrowthLogRepository } from './repository/plants-growth-log.repository'
 import { OwnershipService } from 'src/common/services/ownership.service'
+import { MediaService } from 'src/media/media.service'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
 import type { PlantFiltersDTO } from './dto/plant-filter.dto'
 import type { PlantGrowthLogBaseDTO } from './dto/plant-growth-log-base.dto'
@@ -29,6 +30,7 @@ describe('PlantsService', () => {
   let plantsRepository: jest.Mocked<PlantsRepository>
   let growthLogRepository: jest.Mocked<PlantGrowthLogRepository>
   let ownershipService: jest.Mocked<OwnershipService>
+  let mediaService: jest.Mocked<MediaService>
 
   const plantedDateIso = '2026-01-01T00:00:00.000Z'
   const expectedHarvestDateIso = '2026-03-01T00:00:00.000Z'
@@ -71,6 +73,7 @@ describe('PlantsService', () => {
     seedId,
     motherPlantId: null,
     imageUrl: null,
+    imagePublicId: null,
   } as Plant
 
   const strainEntity: Strain = {
@@ -149,6 +152,12 @@ describe('PlantsService', () => {
             assertPlantOwned: jest.fn(),
           },
         },
+        {
+          provide: MediaService,
+          useValue: {
+            deleteAsset: jest.fn(),
+          },
+        },
       ],
     }).compile()
 
@@ -156,6 +165,7 @@ describe('PlantsService', () => {
     plantsRepository = module.get(PlantsRepository)
     growthLogRepository = module.get(PlantGrowthLogRepository)
     ownershipService = module.get(OwnershipService)
+    mediaService = module.get(MediaService)
   })
 
   describe('findAll', () => {
@@ -297,6 +307,47 @@ describe('PlantsService', () => {
       expect(plantsRepository.create).not.toHaveBeenCalled()
     })
 
+    it('should accept an image public ID in the user folder', async () => {
+      const imagePublicId = `plants/${userId}/image`
+      const dto = {
+        seedId,
+        harvestId,
+        propagationType: PlantPropagationType.SEED,
+        plantedDate: plantedDateIso,
+        expectedHarvestDate: expectedHarvestDateIso,
+        imagePublicId,
+        toEntity: jest.fn().mockReturnValue({}),
+      } as unknown as CreatePlantDTO
+
+      plantsRepository.create.mockResolvedValue({
+        ...plantWithStrainEntity,
+        imagePublicId,
+      })
+
+      const result = await service.create(userId, dto)
+
+      expect(plantsRepository.create).toHaveBeenCalled()
+      expect(mediaService.deleteAsset).not.toHaveBeenCalled()
+      expect(result.imagePublicId).toBe(imagePublicId)
+    })
+
+    it('should reject an image public ID from another user', async () => {
+      const dto = {
+        seedId,
+        harvestId,
+        propagationType: PlantPropagationType.SEED,
+        plantedDate: plantedDateIso,
+        expectedHarvestDate: expectedHarvestDateIso,
+        imagePublicId: `plants/${randomUUID()}/image`,
+        toEntity: jest.fn(),
+      } as unknown as CreatePlantDTO
+
+      await expect(service.create(userId, dto)).rejects.toThrow(
+        'Invalid image public ID',
+      )
+      expect(plantsRepository.create).not.toHaveBeenCalled()
+    })
+
     it('should reject a clone without a mother plant', async () => {
       const dto = {
         seedId,
@@ -332,6 +383,61 @@ describe('PlantsService', () => {
       expect(plantsRepository.findOne).toHaveBeenCalledWith(userId, plantId)
       expect(plantsRepository.update).toHaveBeenCalledWith(userId, plantId, dto)
       expect(result.location).toBe(location)
+      expect(mediaService.deleteAsset).not.toHaveBeenCalled()
+    })
+
+    it('should delete the previous image when the public ID changes', async () => {
+      const previousPublicId = `plants/${userId}/old`
+      const nextPublicId = `plants/${userId}/new`
+      const dto: UpdatePlantDTO = { imagePublicId: nextPublicId }
+
+      plantsRepository.findOne.mockResolvedValue({
+        ...plantEntity,
+        imagePublicId: previousPublicId,
+      })
+      plantsRepository.update.mockResolvedValue({
+        ...plantWithStrainEntity,
+        imagePublicId: nextPublicId,
+      })
+
+      await service.update(userId, plantId, dto)
+
+      expect(mediaService.deleteAsset).toHaveBeenCalledWith(previousPublicId)
+    })
+
+    it('should delete the previous image when it is cleared', async () => {
+      const previousPublicId = `plants/${userId}/old`
+      const dto: UpdatePlantDTO = { imagePublicId: null }
+
+      plantsRepository.findOne.mockResolvedValue({
+        ...plantEntity,
+        imagePublicId: previousPublicId,
+      })
+      plantsRepository.update.mockResolvedValue({
+        ...plantWithStrainEntity,
+        imagePublicId: null,
+      })
+
+      await service.update(userId, plantId, dto)
+
+      expect(mediaService.deleteAsset).toHaveBeenCalledWith(previousPublicId)
+    })
+
+    it('should not fail the update when cleanup fails', async () => {
+      const previousPublicId = `plants/${userId}/old`
+      const dto: UpdatePlantDTO = { imagePublicId: null }
+
+      plantsRepository.findOne.mockResolvedValue({
+        ...plantEntity,
+        imagePublicId: previousPublicId,
+      })
+      plantsRepository.update.mockResolvedValue({
+        ...plantWithStrainEntity,
+        imagePublicId: null,
+      })
+      mediaService.deleteAsset.mockRejectedValueOnce(new Error('Cloudinary'))
+
+      await expect(service.update(userId, plantId, dto)).resolves.toBeDefined()
     })
 
     it('should reject moving a plant to another harvest', async () => {
@@ -357,6 +463,20 @@ describe('PlantsService', () => {
 
       expect(plantsRepository.findOne).toHaveBeenCalledWith(userId, plantId)
       expect(plantsRepository.softDelete).toHaveBeenCalledWith(userId, plantId)
+      expect(mediaService.deleteAsset).not.toHaveBeenCalled()
+    })
+
+    it('should delete the image after soft delete', async () => {
+      const imagePublicId = `plants/${userId}/image`
+      plantsRepository.findOne.mockResolvedValue({
+        ...plantEntity,
+        imagePublicId,
+      })
+      plantsRepository.softDelete.mockResolvedValue(undefined)
+
+      await service.softDelete(userId, plantId)
+
+      expect(mediaService.deleteAsset).toHaveBeenCalledWith(imagePublicId)
     })
   })
 

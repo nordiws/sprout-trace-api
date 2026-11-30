@@ -230,6 +230,22 @@ describe('PlantsRepository', () => {
       expect(result).toEqual({ id: 'p1' })
     })
 
+    it('should forward imagePublicId to the update payload', async () => {
+      prisma.plant.update.mockResolvedValue({ id: 'p1' })
+
+      await repo.update('user-1', 'p1', {
+        imagePublicId: 'plants/user-1/new-image',
+      } as any)
+
+      expect(prisma.plant.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({
+            imagePublicId: 'plants/user-1/new-image',
+          }),
+        }),
+      )
+    })
+
     it('should clear nullable dates when null is supplied', async () => {
       prisma.plant.update.mockResolvedValue({ id: 'p1' })
 

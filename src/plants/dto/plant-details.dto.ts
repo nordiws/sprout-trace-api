@@ -57,6 +57,7 @@ export class PlantDetailsDTO extends PlantDTO {
       plantedDate: entity.plantedDate.toISOString(),
       notes: entity.notes ?? undefined,
       imageUrl: entity.imageUrl ?? undefined,
+      imagePublicId: entity.imagePublicId ?? undefined,
       age: calculateAgeInDays(entity.plantedDate),
       strainId: entity.seed.strain.id,
       strainName: entity.seed.strain.name,

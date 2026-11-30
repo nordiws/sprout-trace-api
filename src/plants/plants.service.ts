@@ -1,9 +1,12 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common'
 import { Plant, PlantPropagationType } from '@prisma/client'
+import { MediaService } from 'src/media/media.service'
+import { MediaFolder } from 'src/common/enums/media.enum'
 import { PlantsRepository } from './repository/plants.repository'
 import { PlantDetailsDTO } from './dto/plant-details.dto'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
@@ -25,10 +28,13 @@ import { PlantGrowthLogDTO } from './dto/plant-growth-log.dto'
 
 @Injectable()
 export class PlantsService {
+  private readonly logger = new Logger(PlantsService.name)
+
   constructor(
     private readonly plantsRepository: PlantsRepository,
     private readonly growthLogRepository: PlantGrowthLogRepository,
     private readonly ownershipService: OwnershipService,
+    private readonly mediaService: MediaService,
   ) {}
 
   async findAll(
@@ -86,6 +92,7 @@ export class PlantsService {
       expectedFloweringDate: dto.expectedFloweringDate,
       expectedHarvestDate: dto.expectedHarvestDate,
     })
+    this.assertImagePublicId(userId, dto.imagePublicId)
 
     const plant = await this.plantsRepository.create(dto.toEntity(userId))
     return PlantDTO.fromPlantWithSeedStrainHarvest(plant)
@@ -93,6 +100,7 @@ export class PlantsService {
 
   async update(userId: string, id: string, dto: UpdatePlantDTO) {
     const plant = await this.getPlant(userId, id)
+    this.assertImagePublicId(userId, dto.imagePublicId)
 
     this.assertProvenanceImmutable(plant, dto)
     this.assertPropagation(
@@ -113,12 +121,22 @@ export class PlantsService {
     })
 
     const updatedPlant = await this.plantsRepository.update(userId, id, dto)
+
+    if (
+      plant.imagePublicId &&
+      dto.imagePublicId !== undefined &&
+      plant.imagePublicId !== dto.imagePublicId
+    ) {
+      await this.deleteAssetQuietly(plant.imagePublicId)
+    }
+
     return PlantDTO.fromPlantWithSeedStrainHarvest(updatedPlant)
   }
 
   async softDelete(userId: string, id: string) {
-    await this.getPlant(userId, id)
+    const plant = await this.getPlant(userId, id)
     await this.plantsRepository.softDelete(userId, id)
+    await this.deleteAssetQuietly(plant.imagePublicId)
   }
 
   async addGrowthLog(
@@ -182,6 +200,25 @@ export class PlantsService {
       throw new NotFoundException('Plant not found')
     }
     return plant
+  }
+
+  private assertImagePublicId(userId: string, publicId?: string | null): void {
+    if (!publicId) return
+
+    if (!publicId.startsWith(`${MediaFolder.PLANTS}/${userId}/`)) {
+      throw new BadRequestException('Invalid image public ID')
+    }
+  }
+
+  private async deleteAssetQuietly(publicId?: string | null): Promise<void> {
+    if (!publicId) return
+
+    try {
+      await this.mediaService.deleteAsset(publicId)
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error)
+      this.logger.warn(`Cloudinary cleanup failed for ${publicId}: ${message}`)
+    }
   }
 
   private assertProvenanceImmutable(plant: Plant, dto: UpdatePlantDTO): void {

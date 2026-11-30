@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  MaxLength,
   Min,
 } from 'class-validator'
 import { Prisma } from '@prisma/client'
@@ -56,6 +57,12 @@ export class CreatePlantDTO {
   @IsString()
   imageUrl?: string
 
+  @ApiProperty({ required: false, nullable: true, type: String })
+  @IsOptional()
+  @IsString()
+  @MaxLength(255)
+  imagePublicId?: string | null
+
   @IsUUID()
   seedId: string
 
@@ -90,6 +97,7 @@ export class CreatePlantDTO {
       location: this.location,
       notes: this.notes,
       imageUrl: this.imageUrl,
+      imagePublicId: this.imagePublicId,
       lightCycle: this.lightCycle,
       propagationType: this.propagationType ?? PlantPropagationType.SEED,
       user: { connect: { id: userId } },

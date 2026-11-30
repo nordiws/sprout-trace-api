@@ -24,6 +24,7 @@ export class PlantDTO {
   health: PlantHealth
   location: string
   imageUrl?: string
+  imagePublicId?: string
   lightCycle?: string
   @ApiProperty({ enum: PlantPropagationType })
   propagationType: PlantPropagationType
@@ -48,6 +49,7 @@ export class PlantDTO {
       expectedHarvestDate: entity.expectedHarvestDate.toISOString(),
       expectedFloweringDate: entity.expectedFloweringDate?.toISOString(),
       imageUrl: entity.imageUrl ?? undefined,
+      imagePublicId: entity.imagePublicId ?? undefined,
       lightCycle: entity.lightCycle ?? undefined,
       propagationType: entity.propagationType,
     }

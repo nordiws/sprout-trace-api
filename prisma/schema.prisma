@@ -177,6 +177,7 @@ model Plant {
   updatedAt             DateTime             @updatedAt
   active                Boolean              @default(true)
   imageUrl              String?
+  imagePublicId         String?
   harvest               Harvest              @relation(fields: [harvestId], references: [id])
   seed                  Seed                 @relation(fields: [seedId], references: [id])
   motherPlant           Plant?               @relation("PlantClones", fields: [motherPlantId], references: [id])

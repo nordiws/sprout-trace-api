@@ -1,3 +1,6 @@
+import { randomUUID } from 'crypto'
+import { plainToInstance } from 'class-transformer'
+import { validate } from 'class-validator'
 import { PlantHealth, PlantPropagationType, PlantStatus } from '@prisma/client'
 import { CreatePlantDTO } from './create-plant.dto'
 
@@ -39,5 +42,42 @@ describe('CreatePlantDTO', () => {
     const entity = dto.toEntity('user-1')
 
     expect(entity.health).toBe(PlantHealth.EXCELLENT)
+  })
+
+  it('copies imagePublicId into the entity', () => {
+    const dto = Object.assign(new CreatePlantDTO(), {
+      ...base,
+      imagePublicId: 'plants/user-1/plant',
+    })
+
+    const entity = dto.toEntity('user-1')
+
+    expect(entity.imagePublicId).toBe('plants/user-1/plant')
+  })
+
+  it('leaves imagePublicId undefined when it is omitted', () => {
+    const dto = Object.assign(new CreatePlantDTO(), base)
+
+    const entity = dto.toEntity('user-1')
+
+    expect(entity.imagePublicId).toBeUndefined()
+  })
+
+  it('rejects a non-string imagePublicId', async () => {
+    const dto = plainToInstance(CreatePlantDTO, {
+      ...base,
+      seedId: randomUUID(),
+      harvestId: randomUUID(),
+      imagePublicId: 123,
+    })
+
+    const errors = await validate(dto)
+
+    expect(errors).toContainEqual(
+      expect.objectContaining({
+        property: 'imagePublicId',
+        constraints: expect.objectContaining({ isString: expect.any(String) }),
+      }),
+    )
   })
 })

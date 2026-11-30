@@ -128,6 +128,7 @@ export class PlantsRepository implements IPlantsRepository {
         location: data.location,
         notes: data.notes,
         imageUrl: data.imageUrl,
+        imagePublicId: data.imagePublicId,
         status: data.status,
         health: data.health,
         heightCm: data.heightCm,

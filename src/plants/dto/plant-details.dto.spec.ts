@@ -27,7 +27,8 @@ describe('PlantDetailsDTO', () => {
       health: 'HEALTHY',
       location: 'Tent',
       notes: null,
-      imageUrl: null,
+      imageUrl: 'https://example.com/plant.jpg',
+      imagePublicId: 'plants/user-1/plant',
       lightCycle: null,
       nutrients: null,
       ph: null,
@@ -96,6 +97,7 @@ describe('PlantDetailsDTO', () => {
 
     const result = PlantDetailsDTO.fromEntity(entity, growthLogs)
 
+    expect(result.imagePublicId).toBe('plants/user-1/plant')
     expect(result.growthLogs).toEqual([
       expect.objectContaining({
         id: 'log-1',

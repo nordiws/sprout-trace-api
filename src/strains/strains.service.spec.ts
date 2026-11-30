@@ -77,6 +77,7 @@ describe('StrainsService', () => {
     motherPlantId: null,
     propagationType: 'SEED',
     imageUrl: null,
+    imagePublicId: null,
   }
 
   const strainWithPlantsEntity: StrainWithPlantsHarvests = {
