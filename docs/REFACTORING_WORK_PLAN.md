@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–9 completed and verified
+**Status:** Phases 0–9 completed and verified; Phases 10–11 proposed and awaiting approval
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`. Phases 10 and 11 are proposed in `docs/PHASE_10_PLAN.md` and `docs/PHASE_11_PLAN.md`. No later phase is approved.
 
 ---
 
@@ -677,6 +677,40 @@ TypeScript, Prisma validation, and build pass. No migration was required.
 
 ---
 
+### Phase 10 — Persisted image public IDs and Cloudinary cleanup — 📋 proposed
+
+**Status:** proposed; awaiting approval. See `docs/PHASE_10_PLAN.md`.
+**Scope:** persist `Plant.imagePublicId`, sign uploads into per-user folders
+(`plants/{userId}`), and delete replaced or soft-deleted Cloudinary assets.
+Additive migration only; no seeding and no provider change.
+
+**Why:** plant create/update accept `imageUrl` only, and `whitelist: true` strips
+`imagePublicId`, so the API cannot delete or replace an asset. The frontend
+already sends and reads the field.
+
+**Exit criteria:** `imagePublicId` round-trips through create/update/list/detail,
+foreign-folder IDs return `400`, cleanup runs after commit without failing the
+request, and unit/E2E tests cover replace, clear, and soft-delete paths.
+
+---
+
+### Phase 11 — User profile and settings API — 📋 proposed
+
+**Status:** proposed; awaiting approval. See `docs/PHASE_11_PLAN.md`.
+**Scope:** backend half of frontend WP-63. Add a 1:1 `UserSettings` model and
+`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Additive
+migration only; no password or email mutation endpoints.
+
+**Why:** the settings page is a shell because the API has no profile or
+preference endpoints. Firebase owns email and password; the auth guard already
+syncs identity fields.
+
+**Exit criteria:** profile and settings round-trip per user, reads return
+defaults when no row exists, invalid preference values return `400`, and unit/E2E
+tests cover defaults, partial updates, and cross-user isolation.
+
+---
+
 ## 10. Test strategy
 
 | Layer | What to add |
@@ -739,8 +773,10 @@ TypeScript, Prisma validation, and build pass. No migration was required.
 ## 14. Approval
 
 > Phases 0–9 were approved and completed. Phase 9 results are in
-> `docs/PHASE_9_RESULTS.md`. No later phase is approved; any later phase requires
-> a written plan and explicit approval.
+> `docs/PHASE_9_RESULTS.md`. **Phases 10 and 11 are proposed** in
+> `docs/PHASE_10_PLAN.md` and `docs/PHASE_11_PLAN.md` and have not started; they
+> begin only after explicit approval. Any later phase requires a written plan and
+> explicit approval.
 
 ---
 
