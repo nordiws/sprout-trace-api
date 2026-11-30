@@ -232,6 +232,12 @@ database. A fresh database needs the same post-deploy validation step. See
 soft-deleted Cloudinary assets are deleted by the API; that deletion is
 irreversible. See [`docs/PHASE_10_RESULTS.md`](docs/PHASE_10_RESULTS.md).
 
+### Phase 11 settings migration
+
+`20261130130000_phase11_user_settings` adds the `UserSettings` table. It is
+additive and needs no backfill; users without a row read defaults. See
+[`docs/PHASE_11_RESULTS.md`](docs/PHASE_11_RESULTS.md).
+
 ## API contract notes
 
 - `HarvestType` values are `PHOTOPERIOD` and `AUTOFLOWER`.
@@ -255,6 +261,10 @@ irreversible. See [`docs/PHASE_10_RESULTS.md`](docs/PHASE_10_RESULTS.md).
   user as `<folder>/<userId>`.
 - `Plant.propagationType` is `SEED` or `CLONE`. Clones require
   `motherPlantId`; seed-grown plants cannot reference a mother.
+- `GET /users/me` returns the profile plus settings. `PATCH /users/me` updates
+  `name` and `telephone`; a profile name survives later Firebase token syncs.
+  `PATCH /users/me/settings` updates the five preference fields. `null` is
+  rejected for `name` and every settings field.
 - Growth logs are harvest-scoped. `harvestId` is required and `plantId` is
   optional. Use `POST`/`GET /harvests/:id/growth-logs` for harvest-level logs;
   responses include `scope` (`PLANT` or `HARVEST`).

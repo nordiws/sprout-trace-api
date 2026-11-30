@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–10 completed and verified; Phase 11 proposed (revised) and awaiting approval
+**Status:** Phases 0–11 completed and verified
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`. Phase 11 is proposed in `docs/PHASE_11_PLAN.md` (revised after validation) and has not started. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`. No later phase is approved.
 
 ---
 
@@ -694,24 +694,22 @@ additive migration is applied (13 total); no seed was run.
 
 ---
 
-### Phase 11 — User profile and settings API — 📋 proposed (revised)
+### Phase 11 — User profile and settings API — ✅ implemented and verified
 
-**Status:** proposed and revised after validation; awaiting approval. See
-`docs/PHASE_11_PLAN.md`.
-**Scope:** backend half of frontend WP-63. Add a 1:1 `UserSettings` model and
-`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Change the auth
+**Status:** completed and verified; see `docs/PHASE_11_RESULTS.md`.
+**Scope:** backend half of frontend WP-63. Added a 1:1 `UserSettings` model and
+`GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Changed the auth
 guard so a user-edited name is not overwritten on the next request. Additive
 migration only; no password or email mutation endpoints.
 
-**Why:** the settings page is a shell because the API has no profile or
-preference endpoints. Firebase owns email and password. The guard currently
-re-syncs `name` on every request, so the profile endpoint needs the
-seed-only-when-missing change before it can persist a name.
+**Why:** the settings page was a shell because the API had no profile or
+preference endpoints. Firebase owns email and password. The guard re-synced
+`name` on every request, so the profile endpoint needed the
+seed-only-when-missing change before it could persist a name.
 
-**Exit criteria:** profile and settings round-trip per user, reads return
-defaults when no row exists, invalid or `null` preference values return `400`,
-the profile name survives subsequent requests, and unit/E2E tests cover defaults,
-partial updates, name persistence, and cross-user isolation.
+**Verification:** 38/38 unit suites (270 tests), 1/1 E2E suite (18 tests), lint,
+TypeScript, Prisma validation, build, and `prisma migrate status` pass. The
+additive migration is applied (14 total); no seed was run.
 
 ---
 
@@ -776,11 +774,11 @@ partial updates, name persistence, and cross-user isolation.
 
 ## 14. Approval
 
-> Phases 0–10 were approved and completed. Phase 9 results are in
+> Phases 0–11 were approved and completed. Phase 9 results are in
 > `docs/PHASE_9_RESULTS.md`; Phase 10 results are in
-> `docs/PHASE_10_RESULTS.md`. **Phase 11 is proposed and revised** in
-> `docs/PHASE_11_PLAN.md` and has not started; it begins only after explicit
-> approval. Any later phase requires a written plan and explicit approval.
+> `docs/PHASE_10_RESULTS.md`; Phase 11 results are in
+> `docs/PHASE_11_RESULTS.md`. Any later phase requires a written plan and
+> explicit approval.
 
 ---
 
@@ -816,7 +814,7 @@ partial updates, name persistence, and cross-user isolation.
 
 ---
 
-## 18. Phase 11 commit sequence (proposed)
+## 18. Phase 11 commit sequence (completed)
 
 1. **fix(auth):** seed user names only when missing.
 2. **feat(users):** add profile and settings endpoints, schema, and migration.

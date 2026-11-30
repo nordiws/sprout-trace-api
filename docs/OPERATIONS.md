@@ -59,6 +59,9 @@ Phase 10 adds a nullable `Plant.imagePublicId` column. It is additive and needs
 no backfill. The phase also deletes replaced and soft-deleted Cloudinary assets;
 that deletion is irreversible, and there is no restore endpoint.
 
+Phase 11 adds the `UserSettings` table. It is additive and needs no backfill;
+missing rows are served as defaults.
+
 After deployment, run the constraint validation in section 4.
 
 ---
@@ -153,13 +156,16 @@ manual rollback on a live database without a tested reverse migration.
 Phase 10 is additive: dropping `Plant.imagePublicId` is safe, but Cloudinary
 assets deleted by the cleanup path cannot be restored.
 
+Phase 11 is additive: `UserSettings` has no backfill, and missing rows read as
+defaults. Dropping the table is safe if the preferences are not needed.
+
 ---
 
 ## 8. Current verified state
 
 As of 2026-11-30, the Neon database `sprout-trace-prd` has:
 
-- all 13 migrations applied;
+- all 14 migrations applied;
 - all 26 Phase 7 check constraints validated;
 - `prisma migrate status` reporting `Database schema is up to date!`;
 - demo seed not run.

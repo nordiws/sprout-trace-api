@@ -1,7 +1,8 @@
 # Phase 11 Plan — User profile and settings API
 
-**Status:** Proposed — revised after validation; awaiting approval
+**Status:** Implemented and verified — see `docs/PHASE_11_RESULTS.md`
 **Date:** 2026-11-30
+**Implemented:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Scope:** backend half of frontend WP-63. Add a `UserSettings` model and
 `GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`. Change the auth
@@ -354,10 +355,10 @@ second request's guard sees the value written by the first request.
 
 | File | Change |
 |---|---|
-| `docs/PHASE_11_PLAN.md` | Add this plan. |
-| `docs/PHASE_11_RESULTS.md` | Add after implementation with verification counts. |
+| `docs/PHASE_11_PLAN.md` | This plan. |
+| `docs/PHASE_11_RESULTS.md` | Verification counts, implementation notes, and the frontend follow-up. |
 | `docs/PROJECT_MAP.md` | Add the `UserSettings` model and the three `/users` routes. |
-| `docs/REFACTORING_WORK_PLAN.md` | Mark Phase 11 proposed/complete as appropriate. |
+| `docs/REFACTORING_WORK_PLAN.md` | Mark Phase 11 complete and add the commit sequence. |
 | `README.md` | No change expected (no new env vars). |
 
 ### Cross-repo note (frontend repository)

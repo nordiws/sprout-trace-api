@@ -147,7 +147,7 @@ sprout-trace-api/
 | `AuthModule` | global | — | `FirebaseAuthGuard` (as `APP_GUARD`) | Every route is protected unless `@Public()` |
 | `OwnershipModule` | global | — | `OwnershipService` | Verifies related records belong to the current user |
 | `PrismaModule` | global | — | `PrismaService` | Exported to all modules |
-| `UserModule` | feature | — | `UserService`, `UserRepository` | Resolves local user from Firebase identity (read-first, upsert on first login) |
+| `UserModule` | feature | `UsersController` | `UserService`, `UserRepository` | Resolves the local user from Firebase identity (read-first, upsert on first login) and serves the profile/settings routes |
 | `StrainsModule` | feature | `StrainsController` | service + repository | Soft-delete, user-scoped |
 | `SeedsModule` | feature | `SeedsController` | service + repository | Soft-delete, user-scoped |
 | `PlantsModule` | feature | `PlantsController` | service + 2 repositories | Growth logs added as a sub-resource; exports `PlantsService` for harvest-level logs |
@@ -198,7 +198,8 @@ Every response includes an `x-request-id` header. Error responses use
 
 | Model | Purpose | Key fields / relations |
 |---|---|---|
-| `User` | Local user mirror of Firebase identity | `externalId` (unique), `email`, `active` |
+| `User` | Local user mirror of Firebase identity | `externalId` (unique), `email`, `name`, `telephone`, `active`; 1:1 `UserSettings` |
+| `UserSettings` | Per-user notification and appearance preferences | unique `userId`; `emailNotifications`, `pushNotifications`, `language`, `theme`, `unitSystem`; cascading → `User` |
 | `Strain` | Genetic profile | `code`, `type`, `genetics`, `thc`/`cbd` (percent), `floweringTime`; unique `[userId, name]`; owns seeds |
 | `Seed` | Seed batch and plant provenance | `code`, `nombreCultivar`, `country`, `harvestYear` (integer), `daysTillHarvest` (integer), `totalSeeds`; unique `[userId, inscriptionCode]` and `[userId, strainId, batchNumber]`; → `Strain`, `User` |
 | `Harvest` | Harvest cycle / collection of plants | `code`, `status`, `harvestType` (`PHOTOPERIOD`/`AUTOFLOWER`), dates, manual `totalYield` (grams), drying/curing/quality fields; → `User` |
@@ -234,6 +235,7 @@ User 1─* Plant
 Plant 0..1 ── mother ──* Plant (clones)
 User 1─* Harvest 1─* HarvestTimeline
 Harvest 1─* PlantGrowthLog *─1 Plant (optional attribution)
+User 1─1 UserSettings
 PlantGrowthLog 1─1 GrowthMeasurementLog | NutrientLog | PestLog | TrainingLog | TreatmentLog
 ```
 
@@ -303,6 +305,9 @@ All routes are prefixed with `/api/v1`. Every route requires a Firebase Bearer t
 | GET | `/harvests/:id/growth-logs` | List growth logs for a harvest (optional `plantId` filter) | Yes |
 | GET | `/metadata/harvest-timeline-events` | List timeline enum values | Yes |
 | GET | `/metadata/enums` | List every domain enum value | Yes |
+| GET | `/users/me` | Current user profile with settings | Yes |
+| PATCH | `/users/me` | Update `name` and `telephone` | Yes |
+| PATCH | `/users/me/settings` | Update notification and appearance preferences | Yes |
 | GET | `/media/signature/:folder` | Cloudinary upload signature scoped to `<folder>/<userId>` | Yes |
 | GET | `/swagger-ui` | Swagger UI | — |
 | GET | `/openapi.json` | OpenAPI document | — |
@@ -388,7 +393,8 @@ log exposes `scope` (`PLANT` or `HARVEST`).
 2. `FirebaseAuthGuard` (registered globally in `AuthModule`) verifies the token.
 3. Guard calls `UserService.resolveFromExternalIdentity({ externalId, email, name })`.
 4. `UserRepository.findByExternalId()` reads the local `User`; `updateIdentity()`
-   writes only when email/name changed. `upsertByExternalId()` runs only on first login.
+   syncs `email` and seeds `name` only when the stored name is missing.
+   `upsertByExternalId()` runs only on first login.
 5. Inactive users are rejected before any identity update.
 6. Guard attaches `{ id, email, roles, username }` to `request.user`.
 7. Controllers read it through `@CurrentUser()`.

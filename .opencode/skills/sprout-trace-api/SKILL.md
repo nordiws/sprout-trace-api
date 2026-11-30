@@ -81,12 +81,20 @@ Growth logs are polymorphic and harvest-scoped:
 
 - `AuthModule` is `@Global()` and registers `FirebaseAuthGuard` as `APP_GUARD`.
 - The guard verifies the Firebase ID token, then reads the local user by `externalId`.
-- `UserService` updates only changed email/name fields; `upsertByExternalId` runs only on first login.
+- `UserService` syncs `email` and seeds `name` only when the stored name is missing; `upsertByExternalId` runs only on first login and does not overwrite `name` on its update branch.
 - Only token-verification failures become `401`; user-resolution/database errors propagate.
 - Disabled users throw `ForbiddenException` (`403`).
 - `request.user` is `CurrentUserContext` (`id`, `email`, `roles`, `username`).
 - Roles come from Firebase custom claims and are **not** persisted.
 - To make a route public: `@Public()` on the handler or controller.
+
+## Users
+
+- `UsersController` serves `GET /users/me`, `PATCH /users/me`, and `PATCH /users/me/settings`; all are scoped to `@CurrentUser().id`.
+- `UserSettings` is 1:1 with `User` (unique `userId`, cascading delete). A missing row reads as defaults: `emailNotifications: true`, `pushNotifications: false`, `language: 'en'`, `theme: 'system'`, `unitSystem: 'metric'`.
+- `PATCH /users/me` updates `name` and `telephone`. `name` is trimmed, 1–120 chars, and cannot be `null` or whitespace only. `telephone: null` clears it.
+- Settings fields use `@ValidateIf(... !== undefined)`, not `@IsOptional()`, so `null` returns `400` instead of reaching a non-nullable column.
+- The auth guard must not overwrite a user-edited `name`; preserve the seed-only-when-missing behavior.
 
 ## Prisma
 
