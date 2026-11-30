@@ -6,6 +6,10 @@ type PrismaMock = {
     findUnique: jest.Mock
     update: jest.Mock
   }
+  userSettings: {
+    findUnique: jest.Mock
+    upsert: jest.Mock
+  }
 }
 
 describe('UserRepository', () => {
@@ -18,6 +22,10 @@ describe('UserRepository', () => {
         upsert: jest.fn(),
         findUnique: jest.fn(),
         update: jest.fn(),
+      },
+      userSettings: {
+        findUnique: jest.fn(),
+        upsert: jest.fn(),
       },
     }
 
@@ -58,7 +66,6 @@ describe('UserRepository', () => {
         where: { externalId: 'ext-123' },
         update: {
           email: email,
-          name: 'John',
         },
         create: {
           externalId: 'ext-123',
@@ -69,6 +76,21 @@ describe('UserRepository', () => {
       })
 
       expect(result).toEqual({ id: 'u1' })
+    })
+
+    it('should not overwrite a name on the update branch', async () => {
+      prisma.user.upsert.mockResolvedValue({ id: 'u1' })
+
+      await repo.upsertByExternalId({
+        externalId: 'ext-123',
+        name: 'Token Name',
+      })
+
+      const call = prisma.user.upsert.mock.calls[0][0] as {
+        update: Record<string, unknown>
+      }
+
+      expect(call.update).not.toHaveProperty('name')
     })
 
     it('should allow optional fields undefined', async () => {
@@ -82,7 +104,6 @@ describe('UserRepository', () => {
         where: { externalId: 'ext-123' },
         update: {
           email: undefined,
-          name: undefined,
         },
         create: {
           externalId: 'ext-123',
@@ -129,6 +150,87 @@ describe('UserRepository', () => {
       const result = await repo.findById('missing')
 
       expect(result).toBeNull()
+    })
+  })
+
+  describe('findByIdWithSettings', () => {
+    it('should include the settings relation', async () => {
+      const user = { id: 'u1', settings: null }
+      prisma.user.findUnique.mockResolvedValue(user)
+
+      const result = await repo.findByIdWithSettings('u1')
+
+      expect(prisma.user.findUnique).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        include: { settings: true },
+      })
+      expect(result).toEqual(user)
+    })
+
+    it('should return null when the user does not exist', async () => {
+      prisma.user.findUnique.mockResolvedValue(null)
+
+      await expect(repo.findByIdWithSettings('missing')).resolves.toBeNull()
+    })
+  })
+
+  describe('updateProfile', () => {
+    it('should send only the provided keys', async () => {
+      prisma.user.update.mockResolvedValue({ id: 'u1' })
+
+      await repo.updateProfile('u1', { name: 'Jane' })
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: { name: 'Jane' },
+      })
+    })
+
+    it('should allow clearing the telephone with null', async () => {
+      prisma.user.update.mockResolvedValue({ id: 'u1' })
+
+      await repo.updateProfile('u1', { telephone: null })
+
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: { telephone: null },
+      })
+    })
+  })
+
+  describe('findSettings', () => {
+    it('should find settings by userId', async () => {
+      const settings = { id: 's1', userId: 'u1', theme: 'dark' }
+      prisma.userSettings.findUnique.mockResolvedValue(settings)
+
+      const result = await repo.findSettings('u1')
+
+      expect(prisma.userSettings.findUnique).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+      })
+      expect(result).toEqual(settings)
+    })
+
+    it('should return null when no settings row exists', async () => {
+      prisma.userSettings.findUnique.mockResolvedValue(null)
+
+      await expect(repo.findSettings('u1')).resolves.toBeNull()
+    })
+  })
+
+  describe('upsertSettings', () => {
+    it('should upsert on the unique userId and merge on update', async () => {
+      const settings = { id: 's1', userId: 'u1', theme: 'dark' }
+      prisma.userSettings.upsert.mockResolvedValue(settings)
+
+      const result = await repo.upsertSettings('u1', { theme: 'dark' })
+
+      expect(prisma.userSettings.upsert).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+        create: { userId: 'u1', theme: 'dark' },
+        update: { theme: 'dark' },
+      })
+      expect(result).toEqual(settings)
     })
   })
 })

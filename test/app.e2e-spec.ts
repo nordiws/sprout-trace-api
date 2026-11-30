@@ -44,12 +44,30 @@ type PlantListResponse = {
   }>
 }
 
+type UserProfileResponse = {
+  id: string
+  name?: string
+  email?: string
+  telephone?: string | null
+  settings: {
+    emailNotifications: boolean
+    pushNotifications: boolean
+    language: string
+    theme: string
+    unitSystem: string
+  }
+}
+
 type PrismaMock = {
   $queryRaw: jest.Mock
   $transaction: jest.Mock
   user: {
     findUnique: jest.Mock
     update: jest.Mock
+    upsert: jest.Mock
+  }
+  userSettings: {
+    findUnique: jest.Mock
     upsert: jest.Mock
   }
   seed: {
@@ -76,16 +94,28 @@ describe('Sprout Trace API (e2e)', () => {
     deleteAsset: jest.fn(),
   }
 
-  const user = {
+  const user: {
+    id: string
+    externalId: string
+    email: string
+    name: string | null
+    telephone: string | null
+    active: boolean
+    settings: null
+  } = {
     id: 'user-1',
     externalId: 'firebase-1',
     email: 'api@example.com',
     name: 'api',
+    telephone: null,
     active: true,
+    settings: null,
   }
 
   const bearerToken = 'Bearer test-token'
   const plantsPath = '/api/v1/plants'
+  const usersMePath = '/api/v1/users/me'
+  const usersMeSettingsPath = '/api/v1/users/me/settings'
   const plantId = '00000000-0000-4000-8000-000000000010'
   const seedId = '00000000-0000-4000-8000-000000000001'
   const harvestId = '00000000-0000-4000-8000-000000000002'
@@ -134,6 +164,10 @@ describe('Sprout Trace API (e2e)', () => {
         update: jest.fn(),
         upsert: jest.fn(),
       },
+      userSettings: {
+        findUnique: jest.fn(),
+        upsert: jest.fn(),
+      },
       seed: {
         findFirst: jest.fn(),
       },
@@ -167,6 +201,10 @@ describe('Sprout Trace API (e2e)', () => {
   beforeEach(() => {
     jest.clearAllMocks()
 
+    user.name = 'api'
+    user.telephone = null
+    user.settings = null
+
     mockVerifyIdToken.mockResolvedValue({
       uid: user.externalId,
       email: user.email,
@@ -174,6 +212,7 @@ describe('Sprout Trace API (e2e)', () => {
     })
     prisma.$queryRaw.mockResolvedValue([{ '?column?': 1 }])
     prisma.user.findUnique.mockResolvedValue(user)
+    prisma.userSettings.findUnique.mockResolvedValue(null)
     prisma.seed.findFirst.mockResolvedValue({ id: seedId })
     prisma.harvest.findFirst.mockResolvedValue({ id: harvestId })
     prisma.plant.count.mockResolvedValue(1)
@@ -379,5 +418,128 @@ describe('Sprout Trace API (e2e)', () => {
       .expect(200)
 
     expect(mediaProvider.deleteAsset).toHaveBeenCalledWith(imagePublicId)
+  })
+
+  it('GET /api/v1/users/me returns the profile with default settings', async () => {
+    const response = await request(app.getHttpServer())
+      .get(usersMePath)
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    expect(response.body).toEqual({
+      id: user.id,
+      name: 'api',
+      email: user.email,
+      telephone: null,
+      settings: {
+        emailNotifications: true,
+        pushNotifications: false,
+        language: 'en',
+        theme: 'system',
+        unitSystem: 'metric',
+      },
+    })
+  })
+
+  it('PATCH /api/v1/users/me updates the name and it survives the next request', async () => {
+    prisma.user.update.mockImplementationOnce(
+      (args: { data: { name?: string; telephone?: string | null } }) => {
+        Object.assign(user, args.data)
+        return Promise.resolve(user)
+      },
+    )
+
+    const patchResponse = await request(app.getHttpServer())
+      .patch(usersMePath)
+      .set('Authorization', bearerToken)
+      .send({ name: 'New Name' })
+      .expect(200)
+
+    const patchBody = patchResponse.body as UserProfileResponse
+
+    expect(patchBody.name).toBe('New Name')
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: user.id },
+      data: { name: 'New Name' },
+    })
+
+    const getResponse = await request(app.getHttpServer())
+      .get(usersMePath)
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const getBody = getResponse.body as UserProfileResponse
+
+    expect(getBody.name).toBe('New Name')
+  })
+
+  it('PATCH /api/v1/users/me rejects null and whitespace-only names', async () => {
+    await request(app.getHttpServer())
+      .patch(usersMePath)
+      .set('Authorization', bearerToken)
+      .send({ name: null })
+      .expect(400)
+
+    await request(app.getHttpServer())
+      .patch(usersMePath)
+      .set('Authorization', bearerToken)
+      .send({ name: '   ' })
+      .expect(400)
+
+    expect(prisma.user.update).not.toHaveBeenCalled()
+  })
+
+  it('PATCH /api/v1/users/me/settings updates settings', async () => {
+    const settings = {
+      id: 'settings-1',
+      userId: user.id,
+      emailNotifications: true,
+      pushNotifications: false,
+      language: 'en',
+      theme: 'dark',
+      unitSystem: 'metric',
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    }
+    prisma.userSettings.upsert.mockResolvedValue(settings)
+
+    const response = await request(app.getHttpServer())
+      .patch(usersMeSettingsPath)
+      .set('Authorization', bearerToken)
+      .send({ theme: 'dark' })
+      .expect(200)
+
+    expect(response.body).toEqual({
+      emailNotifications: true,
+      pushNotifications: false,
+      language: 'en',
+      theme: 'dark',
+      unitSystem: 'metric',
+    })
+    expect(prisma.userSettings.upsert).toHaveBeenCalledWith({
+      where: { userId: user.id },
+      create: { userId: user.id, theme: 'dark' },
+      update: { theme: 'dark' },
+    })
+  })
+
+  it('PATCH /api/v1/users/me/settings rejects invalid and null values', async () => {
+    await request(app.getHttpServer())
+      .patch(usersMeSettingsPath)
+      .set('Authorization', bearerToken)
+      .send({ theme: 'blue' })
+      .expect(400)
+
+    await request(app.getHttpServer())
+      .patch(usersMeSettingsPath)
+      .set('Authorization', bearerToken)
+      .send({ theme: null })
+      .expect(400)
+
+    expect(prisma.userSettings.upsert).not.toHaveBeenCalled()
+  })
+
+  it('GET /api/v1/users/me requires a bearer token', () => {
+    return request(app.getHttpServer()).get(usersMePath).expect(401)
   })
 })
