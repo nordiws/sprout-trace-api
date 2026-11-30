@@ -34,7 +34,7 @@ describe('HarvestsService', () => {
     totalYield: null,
     createdAt: new Date(),
     updatedAt: new Date(),
-  } as Harvest
+  } as unknown as Harvest
 
   const harvestWithPlantsEntity: HarvestWithPlantsStrainsTimeline = {
     ...harvestEntity,
