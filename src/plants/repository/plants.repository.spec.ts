@@ -130,6 +130,49 @@ describe('PlantsRepository', () => {
         }),
       )
     })
+
+    it('should filter by propagation type when supplied', async () => {
+      prisma.$transaction.mockResolvedValue([0, []])
+
+      await repo.findAllWithStrainSeedHarvest('user-1', {
+        propagationType: 'CLONE',
+      } as any)
+
+      const expectedWhere = {
+        userId: 'user-1',
+        active: true,
+        propagationType: 'CLONE',
+      }
+
+      expect(prisma.plant.count).toHaveBeenCalledWith({ where: expectedWhere })
+      expect(prisma.plant.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expectedWhere }),
+      )
+    })
+
+    it('should combine propagation type with other filters', async () => {
+      prisma.$transaction.mockResolvedValue([0, []])
+
+      await repo.findAllWithStrainSeedHarvest('user-1', {
+        propagationType: 'CLONE',
+        status: 'VEG',
+        health: 'HEALTHY',
+        harvestId: 'harvest-1',
+      } as any)
+
+      expect(prisma.plant.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            userId: 'user-1',
+            active: true,
+            propagationType: 'CLONE',
+            status: 'VEG',
+            health: 'HEALTHY',
+            harvestId: 'harvest-1',
+          }),
+        }),
+      )
+    })
   })
 
   describe('findOne', () => {

@@ -41,6 +41,7 @@ export class PlantsRepository implements IPlantsRepository {
       limit = 10,
       status,
       health,
+      propagationType,
       strainId,
       harvestId,
       search,
@@ -51,6 +52,7 @@ export class PlantsRepository implements IPlantsRepository {
       active: true,
       ...(status && { status }),
       ...(health && { health }),
+      ...(propagationType && { propagationType }),
       ...(strainId && { seed: { strainId } }),
       ...(harvestId && { harvestId }),
       ...(search && {

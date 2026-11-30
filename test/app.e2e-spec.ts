@@ -62,6 +62,8 @@ describe('Sprout Trace API (e2e)', () => {
     active: true,
   }
 
+  const bearerToken = 'Bearer test-token'
+
   const plant = {
     id: 'plant-1',
     userId: user.id,
@@ -171,7 +173,7 @@ describe('Sprout Trace API (e2e)', () => {
   it('GET /api/v1/plants returns a paginated list for an authenticated user', async () => {
     const response = await request(app.getHttpServer())
       .get('/api/v1/plants')
-      .set('Authorization', 'Bearer test-token')
+      .set('Authorization', bearerToken)
       .expect(200)
 
     const body = response.body as PlantListResponse
@@ -193,5 +195,41 @@ describe('Sprout Trace API (e2e)', () => {
     })
     expect(prisma.plant.count).toHaveBeenCalled()
     expect(prisma.plant.findMany).toHaveBeenCalled()
+  })
+
+  it('GET /api/v1/plants filters by propagation type', async () => {
+    await request(app.getHttpServer())
+      .get('/api/v1/plants?propagationType=CLONE')
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const expectedWhere = {
+      userId: user.id,
+      active: true,
+      propagationType: 'CLONE',
+    }
+
+    expect(prisma.plant.count).toHaveBeenCalledWith({ where: expectedWhere })
+    expect(prisma.plant.findMany).toHaveBeenCalledWith({
+      where: expectedWhere,
+      skip: 0,
+      take: 10,
+      orderBy: { createdAt: 'desc' },
+      include: {
+        seed: {
+          include: {
+            strain: true,
+          },
+        },
+        harvest: true,
+      },
+    })
+  })
+
+  it('GET /api/v1/plants rejects an invalid propagation type', () => {
+    return request(app.getHttpServer())
+      .get('/api/v1/plants?propagationType=GRAFT')
+      .set('Authorization', bearerToken)
+      .expect(400)
   })
 })

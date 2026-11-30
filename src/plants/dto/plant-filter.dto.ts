@@ -5,7 +5,7 @@ import {
   IsUUID,
   MaxLength,
 } from 'class-validator'
-import { PlantHealth, PlantStatus } from '@prisma/client'
+import { PlantHealth, PlantPropagationType, PlantStatus } from '@prisma/client'
 import { ApiProperty } from '@nestjs/swagger'
 import { PaginationFilterDTO } from 'src/common/dto/pagination-filter.dto'
 
@@ -19,6 +19,11 @@ export class PlantFiltersDTO extends PaginationFilterDTO {
   @IsOptional()
   @IsEnum(PlantHealth)
   health?: PlantHealth
+
+  @ApiProperty({ enum: PlantPropagationType, required: false })
+  @IsOptional()
+  @IsEnum(PlantPropagationType)
+  propagationType?: PlantPropagationType
 
   @IsOptional()
   @IsUUID()
