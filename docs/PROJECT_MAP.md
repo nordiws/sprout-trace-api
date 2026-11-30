@@ -311,7 +311,7 @@ All routes are prefixed with `/api/v1`. Every route requires a Firebase Bearer t
 
 | Resource | Filters |
 |---|---|
-| Plants | `page`, `limit`, `status`, `health`, `strainId`, `harvestId`, `search` |
+| Plants | `page`, `limit`, `status`, `health`, `propagationType`, `strainId`, `harvestId`, `search` |
 | Seeds | `page`, `limit`, `strainId`, `country`, `harvestYear` (integer), `search` |
 | Strains | `page`, `limit`, `type`, `search` |
 | Harvests | `page`, `limit`, `status`, `harvestType`, `search` |

@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–8 completed and verified
-**Date:** 2026-11-23
+**Status:** Phases 0–9 completed and verified
+**Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`. No later phase is approved.
 
 ---
 
@@ -660,6 +660,23 @@ constraint script reports zero unvalidated public check constraints.
 
 ---
 
+### Phase 9 — Plant propagation-type filter — ✅ implemented and verified
+
+**Status:** completed and verified; see `docs/PHASE_9_RESULTS.md`.
+**Scope:** add an optional `propagationType` filter to `GET /plants` so the
+frontend can finish WP-74 (provenance filters and badges). One DTO property, one
+repository `where` predicate, and tests. No schema change, no migration, no
+seeding, and no provider change.
+
+**Why:** `Plant.propagationType` and its response field already exist, but
+`PlantFiltersDTO` did not accept the parameter, so `GET /plants?propagationType=`
+was silently ignored.
+
+**Verification:** 35/35 unit suites (216 tests), 1/1 E2E suite (7 tests), lint,
+TypeScript, Prisma validation, and build pass. No migration was required.
+
+---
+
 ## 10. Test strategy
 
 | Layer | What to add |
@@ -721,9 +738,9 @@ constraint script reports zero unvalidated public check constraints.
 
 ## 14. Approval
 
-> Phases 0–8 were approved and completed. Phase 8 results are in
-> `docs/PHASE_8_RESULTS.md`. No later phase is approved; a new phase requires a
-> written plan and explicit approval.
+> Phases 0–9 were approved and completed. Phase 9 results are in
+> `docs/PHASE_9_RESULTS.md`. No later phase is approved; any later phase requires
+> a written plan and explicit approval.
 
 ---
 
@@ -737,3 +754,12 @@ constraint script reports zero unvalidated public check constraints.
    `prisma:validate-constraints` script.
 4. **docs:** added `docs/PHASE_8_RESULTS.md` with the final verification counts
    and seed decision.
+
+---
+
+## 16. Phase 9 commit sequence (completed)
+
+1. **feat(plants):** added the optional `propagationType` list filter with DTO,
+   repository, and test coverage.
+2. **docs:** added the Phase 9 plan and results and updated the project map and
+   work plan.
