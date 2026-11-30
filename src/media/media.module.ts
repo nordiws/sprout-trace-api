@@ -12,5 +12,6 @@ import { CloudinaryProvider } from './provider/cloudinary.provider'
       useClass: CloudinaryProvider,
     },
   ],
+  exports: [MediaService],
 })
 export class MediaModule {}

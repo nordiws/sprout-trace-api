@@ -8,6 +8,8 @@ import {
 import { MediaService } from './media.service'
 import { GetSignatureDto } from '../common/dto/get-signature.dto'
 import { StorageSignatureResponseDTO } from './dto/storage-signature-response.dto'
+import { CurrentUser } from 'src/auth/decorators/current-user.decorator'
+import type { CurrentUserContext } from 'src/auth/types/auth.type'
 
 @ApiTags('media')
 @ApiBearerAuth()
@@ -21,7 +23,10 @@ export class MediaController {
     type: StorageSignatureResponseDTO,
     description: 'Upload signature',
   })
-  getSignature(@Param() params: GetSignatureDto) {
-    return this.mediaService.getStorageSignature(params.folder)
+  getSignature(
+    @CurrentUser() user: CurrentUserContext,
+    @Param() params: GetSignatureDto,
+  ) {
+    return this.mediaService.getStorageSignature(params.folder, user.id)
   }
 }

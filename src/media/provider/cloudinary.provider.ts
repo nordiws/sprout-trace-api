@@ -21,10 +21,14 @@ export class CloudinaryProvider implements IMediaProvider {
     })
   }
 
-  generateSignature(folder: MediaFolder): Promise<StorageSignatureResponse> {
+  generateSignature(
+    folder: MediaFolder,
+    userId: string,
+  ): Promise<StorageSignatureResponse> {
     const timestamp = Math.round(new Date().getTime() / 1000)
+    const scopedFolder = `${folder}/${userId}`
 
-    const paramsToSign = { timestamp, folder }
+    const paramsToSign = { timestamp, folder: scopedFolder }
 
     const signature = cloudinary.utils.api_sign_request(
       paramsToSign,
@@ -34,9 +38,13 @@ export class CloudinaryProvider implements IMediaProvider {
     return Promise.resolve({
       signature,
       timestamp,
-      folder,
+      folder: scopedFolder,
       uploadUrl: process.env.CLOUDINARY_UPLOAD_URL,
       apiKey: process.env.CLOUDINARY_API_KEY,
     })
+  }
+
+  async deleteAsset(publicId: string): Promise<void> {
+    await cloudinary.uploader.destroy(publicId, { invalidate: true })
   }
 }

@@ -8,7 +8,11 @@ export class MediaService {
     @Inject('MEDIA_PROVIDER') private readonly mediaProvider: IMediaProvider,
   ) {}
 
-  getStorageSignature(folder: MediaFolder) {
-    return this.mediaProvider.generateSignature(folder)
+  getStorageSignature(folder: MediaFolder, userId: string) {
+    return this.mediaProvider.generateSignature(folder, userId)
+  }
+
+  deleteAsset(publicId: string): Promise<void> {
+    return this.mediaProvider.deleteAsset(publicId)
   }
 }

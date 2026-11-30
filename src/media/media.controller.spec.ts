@@ -31,12 +31,16 @@ describe('MediaController', () => {
   describe('getSignature', () => {
     it('should call mediaService.getStorageSignature with folder from params', () => {
       const folder = MediaFolder.PLANTS
+      const user = { id: 'user-1' }
       const expectedSignature = { signature: 'mock-sig', timestamp: 123456789 }
       mediaService.getStorageSignature.mockReturnValue(expectedSignature)
 
-      const result = controller.getSignature({ folder } as any)
+      const result = controller.getSignature(user, { folder } as any)
 
-      expect(mediaService.getStorageSignature).toHaveBeenCalledWith(folder)
+      expect(mediaService.getStorageSignature).toHaveBeenCalledWith(
+        folder,
+        user.id,
+      )
       expect(result).toEqual(expectedSignature)
     })
   })
