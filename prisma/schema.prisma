@@ -19,10 +19,24 @@ model User {
   plants     Plant[]
   seeds      Seed[]
   strains    Strain[]
+  settings   UserSettings?
 
   @@index([email])
   @@index([externalId])
   @@index([active])
+}
+
+model UserSettings {
+  id                 String   @id @default(uuid())
+  userId             String   @unique
+  emailNotifications Boolean  @default(true)
+  pushNotifications  Boolean  @default(false)
+  language           String   @default("en")
+  theme              String   @default("system")
+  unitSystem         String   @default("metric")
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+  user               User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
 model Strain {
