@@ -198,7 +198,7 @@ Every response includes an `x-request-id` header. Error responses use
 
 | Model | Purpose | Key fields / relations |
 |---|---|---|
-| `User` | Local user mirror of Firebase identity | `externalId` (unique), `email`, `name`, `telephone`, `active`; 1:1 `UserSettings` |
+| `User` | Local user mirror of Firebase identity | `externalId` (unique), `email`, `name`, `telephone`, `active`, `deletedAt`; 1:1 `UserSettings` |
 | `UserSettings` | Per-user notification and appearance preferences | unique `userId`; `emailNotifications`, `pushNotifications`, `language`, `theme`, `unitSystem`; cascading → `User` |
 | `Strain` | Genetic profile | `code`, `type`, `genetics`, `thc`/`cbd` (percent), `floweringTime`; unique `[userId, name]`; owns seeds |
 | `Seed` | Seed batch and plant provenance | `code`, `nombreCultivar`, `country`, `harvestYear` (integer), `daysTillHarvest` (integer), `totalSeeds`; unique `[userId, inscriptionCode]` and `[userId, strainId, batchNumber]`; → `Strain`, `User` |
@@ -308,6 +308,7 @@ All routes are prefixed with `/api/v1`. Every route requires a Firebase Bearer t
 | GET | `/users/me` | Current user profile with settings | Yes |
 | PATCH | `/users/me` | Update `name` and `telephone` | Yes |
 | PATCH | `/users/me/settings` | Update notification and appearance preferences | Yes |
+| DELETE | `/users/me` | Soft-delete and anonymize the current account | Yes, fresh auth |
 | GET | `/media/signature/:folder` | Cloudinary upload signature scoped to `<folder>/<userId>` | Yes |
 | GET | `/swagger-ui` | Swagger UI | — |
 | GET | `/openapi.json` | OpenAPI document | — |
@@ -396,10 +397,25 @@ log exposes `scope` (`PLANT` or `HARVEST`).
    syncs `email` and seeds `name` only when the stored name is missing.
    `upsertByExternalId()` runs only on first login.
 5. Inactive users are rejected before any identity update.
-6. Guard attaches `{ id, email, roles, username }` to `request.user`.
+6. Guard attaches `{ id, email, roles, username, authTime }` to `request.user`.
 7. Controllers read it through `@CurrentUser()`.
 
+`authTime` is the Firebase `auth_time` claim in seconds. `DELETE /users/me`
+rejects a token older than 300 seconds with `401 Reauthentication required`.
+
 Use `@Public()` on a controller or handler to bypass the guard.
+
+### Account deletion flow
+
+1. `DELETE /users/me` verifies `authTime` is at most 5 minutes old.
+2. Loads the user and collects the non-null `Plant.imagePublicId` values.
+3. Runs one transaction: sets `active = false` on plants, seeds, harvests, and
+   strains; deletes the `UserSettings` row; and sets the user `active = false`,
+   `deletedAt`, and nulls `email`/`name`/`telephone`.
+4. Deletes each Cloudinary asset best-effort after the commit.
+5. Deletes the Firebase identity with the Admin SDK after the commit.
+6. Returns `204`. Later requests with the preserved `externalId` resolve to the
+   inactive row and return `403 User disabled`.
 
 ---
 
@@ -411,6 +427,7 @@ Use `@Public()` on a controller or handler to bypass the guard.
 - `CloudinaryProvider` signs `{ timestamp, folder }` with SHA-256 and returns `{ signature, timestamp, folder, uploadUrl, apiKey }`.
 - The client uploads directly to Cloudinary with that signature.
 - `CloudinaryProvider.deleteAsset(publicId)` removes replaced or soft-deleted plant images; cleanup is best-effort and never fails the request.
+- Account deletion also deletes every referenced plant image after the database commit; failures are logged.
 
 ---
 

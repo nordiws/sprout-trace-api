@@ -1,7 +1,8 @@
 # Phase 12 Plan — Account deletion
 
-**Status:** Proposed — awaiting approval
+**Status:** Implemented and verified — see `docs/PHASE_12_RESULTS.md`
 **Date:** 2026-11-30
+**Implemented:** 2026-12-01
 **Repository:** `sprout-trace-api`
 **Depends on:** Phase 11 (`/users/me` and `UserSettings` are in place)
 **Scope:** add `DELETE /users/me`, soft-delete and anonymize the account, clean

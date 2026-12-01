@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–11 completed and verified; Phase 12 proposed
+**Status:** Phases 0–12 completed and verified
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`; the Phase 12 plan is in `docs/PHASE_12_PLAN.md`. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`; Phase 12 results are in `docs/PHASE_12_RESULTS.md`. No later phase is approved.
 
 ---
 
@@ -713,22 +713,26 @@ additive migration is applied (14 total); no seed was run.
 
 ---
 
-### Phase 12 — Account deletion — 📝 proposed
+### Phase 12 — Account deletion — ✅ implemented and verified
 
-**Status:** proposed; see `docs/PHASE_12_PLAN.md`. Not approved.
-**Scope:** add `DELETE /users/me` for the settings page. Soft-delete and
-anonymize the account, delete the settings row, clean up the user's Cloudinary
-assets best-effort, and delete the Firebase identity with the Admin SDK.
+**Status:** completed and verified; see `docs/PHASE_12_RESULTS.md`.
+**Scope:** added `DELETE /users/me` for the settings page. Soft-deletes and
+anonymizes the account, deletes the settings row, cleans up the user's Cloudinary
+assets best-effort, and deletes the Firebase identity with the Admin SDK.
 Additive `User.deletedAt` migration only; no password or email endpoints and no
 seeding.
 
-**Why:** the settings page has no deletion path and the API has no user-delete
+**Why:** the settings page had no deletion path and the API had no user-delete
 endpoint. The original WP-63 note mentioned account deletion, but it was scoped
 out of frontend Phase 6 because the backend could not support it.
 
 **Key decisions:** soft delete (D1), anonymize `email`/`name`/`telephone` (D3),
 require `auth_time` ≤ 5 minutes (D4), and delete Firebase after the database
 commit (D5). A hard-delete retention job is out of scope.
+
+**Verification:** 38/38 unit suites (281 tests), 1/1 E2E suite (23 tests), lint,
+TypeScript, Prisma validation, build, and `prisma migrate status` pass. The
+additive migration is applied (15 total); no seed was run.
 
 ---
 
@@ -793,10 +797,11 @@ commit (D5). A hard-delete retention job is out of scope.
 
 ## 14. Approval
 
-> Phases 0–11 were approved and completed. Phase 9 results are in
+> Phases 0–12 were approved and completed. Phase 9 results are in
 > `docs/PHASE_9_RESULTS.md`; Phase 10 results are in
 > `docs/PHASE_10_RESULTS.md`; Phase 11 results are in
-> `docs/PHASE_11_RESULTS.md`. Any later phase requires a written plan and
+> `docs/PHASE_11_RESULTS.md`; Phase 12 results are in
+> `docs/PHASE_12_RESULTS.md`. Any later phase requires a written plan and
 > explicit approval.
 
 ---
@@ -839,3 +844,14 @@ commit (D5). A hard-delete retention job is out of scope.
 2. **feat(users):** add profile and settings endpoints, schema, and migration.
 3. **test(users):** cover profile and settings contracts.
 4. **docs:** add the Phase 11 results and update the project map and work plan.
+
+---
+
+## 19. Phase 12 commit sequence (completed)
+
+1. **feat(users):** add account deletion, the `User.deletedAt` migration, and
+   the `auth_time` freshness check.
+2. **test(users):** cover the deletion transaction, cleanup failures, stale
+   authentication, and the deleted-account guard path.
+3. **docs:** add the Phase 12 results and update the project map, operations
+   runbook, README, and project skill.

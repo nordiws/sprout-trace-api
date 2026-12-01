@@ -62,6 +62,11 @@ that deletion is irreversible, and there is no restore endpoint.
 Phase 11 adds the `UserSettings` table. It is additive and needs no backfill;
 missing rows are served as defaults.
 
+Phase 12 adds the nullable `User.deletedAt` column. It is additive and needs no
+backfill. `DELETE /users/me` soft-deletes the account, deletes Cloudinary assets,
+and deletes the Firebase identity. The database commit happens first; a failed
+external cleanup is logged and leaves an inactive account.
+
 After deployment, run the constraint validation in section 4.
 
 ---
@@ -159,13 +164,17 @@ assets deleted by the cleanup path cannot be restored.
 Phase 11 is additive: `UserSettings` has no backfill, and missing rows read as
 defaults. Dropping the table is safe if the preferences are not needed.
 
+Phase 12 is additive: `User.deletedAt` is nullable and existing rows keep
+`NULL`. Account deletion is a soft delete; the rows remain and no hard-delete
+retention job exists yet.
+
 ---
 
 ## 8. Current verified state
 
 As of 2026-11-30, the Neon database `sprout-trace-prd` has:
 
-- all 14 migrations applied;
+- all 15 migrations applied;
 - all 26 Phase 7 check constraints validated;
 - `prisma migrate status` reporting `Database schema is up to date!`;
 - demo seed not run.

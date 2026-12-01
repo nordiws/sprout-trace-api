@@ -84,17 +84,18 @@ Growth logs are polymorphic and harvest-scoped:
 - `UserService` syncs `email` and seeds `name` only when the stored name is missing; `upsertByExternalId` runs only on first login and does not overwrite `name` on its update branch.
 - Only token-verification failures become `401`; user-resolution/database errors propagate.
 - Disabled users throw `ForbiddenException` (`403`).
-- `request.user` is `CurrentUserContext` (`id`, `email`, `roles`, `username`).
+- `request.user` is `CurrentUserContext` (`id`, `email`, `roles`, `username`, `authTime`).
 - Roles come from Firebase custom claims and are **not** persisted.
 - To make a route public: `@Public()` on the handler or controller.
 
 ## Users
 
-- `UsersController` serves `GET /users/me`, `PATCH /users/me`, and `PATCH /users/me/settings`; all are scoped to `@CurrentUser().id`.
+- `UsersController` serves `GET /users/me`, `PATCH /users/me`, `PATCH /users/me/settings`, and `DELETE /users/me`; all are scoped to `@CurrentUser().id`.
 - `UserSettings` is 1:1 with `User` (unique `userId`, cascading delete). A missing row reads as defaults: `emailNotifications: true`, `pushNotifications: false`, `language: 'en'`, `theme: 'system'`, `unitSystem: 'metric'`.
 - `PATCH /users/me` updates `name` and `telephone`. `name` is trimmed, 1–120 chars, and cannot be `null` or whitespace only. `telephone: null` clears it.
 - Settings fields use `@ValidateIf(... !== undefined)`, not `@IsOptional()`, so `null` returns `400` instead of reaching a non-nullable column.
 - The auth guard must not overwrite a user-edited `name`; preserve the seed-only-when-missing behavior.
+- `DELETE /users/me` requires `authTime` at most 300 seconds old (`401 Reauthentication required` otherwise). It runs one transaction: soft-deletes plants, seeds, harvests, and strains; deletes the settings row; and sets the user `active = false`, `deletedAt`, and null `email`/`name`/`telephone`. Then it deletes the Cloudinary plant images and the Firebase identity best-effort after the commit. The preserved `externalId` makes later requests `403`; the nulled unique email allows a new sign-up.
 
 ## Prisma
 
@@ -130,6 +131,7 @@ Growth logs are polymorphic and harvest-scoped:
 - `MediaService` injects the `'MEDIA_PROVIDER'` token; `CloudinaryProvider` is the implementation.
 - `GET /media/signature/:folder` validates the folder against `MediaFolder` and returns a folder scoped to the authenticated user: `<folder>/<userId>`.
 - `CloudinaryProvider.deleteAsset(publicId)` removes replaced or soft-deleted plant images. Cleanup is best-effort and must never fail the request.
+- Account deletion collects every non-null `Plant.imagePublicId` (including inactive plants) before the transaction and deletes those assets after the commit; failures are logged per public ID.
 - `Plant.imagePublicId` stores the Cloudinary public ID; a non-null value must start with `plants/<userId>/`.
 - To swap providers, implement `IMediaProvider` and change the `useClass` in `media.module.ts`.
 - The provider reads `CLOUDINARY_UPLOAD_URL`, which is validated at boot and documented in `.env.example`.

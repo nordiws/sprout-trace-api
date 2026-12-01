@@ -238,6 +238,14 @@ irreversible. See [`docs/PHASE_10_RESULTS.md`](docs/PHASE_10_RESULTS.md).
 additive and needs no backfill; users without a row read defaults. See
 [`docs/PHASE_11_RESULTS.md`](docs/PHASE_11_RESULTS.md).
 
+### Phase 12 account deletion migration
+
+`20261201120000_phase12_user_deleted_at` adds the nullable `User.deletedAt`
+column. It is additive and needs no backfill. `DELETE /users/me` soft-deletes
+the account, anonymizes the identity, deletes the settings row, and cleans up
+Cloudinary and Firebase best-effort. See
+[`docs/PHASE_12_RESULTS.md`](docs/PHASE_12_RESULTS.md).
+
 ## API contract notes
 
 - `HarvestType` values are `PHOTOPERIOD` and `AUTOFLOWER`.
@@ -265,6 +273,9 @@ additive and needs no backfill; users without a row read defaults. See
   `name` and `telephone`; a profile name survives later Firebase token syncs.
   `PATCH /users/me/settings` updates the five preference fields. `null` is
   rejected for `name` and every settings field.
+- `DELETE /users/me` requires a token with `auth_time` no older than 5 minutes.
+  It soft-deletes and anonymizes the account, returns `204`, and later requests
+  with the same identity return `403`.
 - Growth logs are harvest-scoped. `harvestId` is required and `plantId` is
   optional. Use `POST`/`GET /harvests/:id/growth-logs` for harvest-level logs;
   responses include `scope` (`PLANT` or `HARVEST`).
