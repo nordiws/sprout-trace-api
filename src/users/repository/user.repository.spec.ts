@@ -1,6 +1,7 @@
 import { UserRepository } from './user.repository'
 
 type PrismaMock = {
+  $transaction: jest.Mock
   user: {
     upsert: jest.Mock
     findUnique: jest.Mock
@@ -9,6 +10,20 @@ type PrismaMock = {
   userSettings: {
     findUnique: jest.Mock
     upsert: jest.Mock
+    deleteMany: jest.Mock
+  }
+  plant: {
+    findMany: jest.Mock
+    updateMany: jest.Mock
+  }
+  seed: {
+    updateMany: jest.Mock
+  }
+  harvest: {
+    updateMany: jest.Mock
+  }
+  strain: {
+    updateMany: jest.Mock
   }
 }
 
@@ -18,6 +33,9 @@ describe('UserRepository', () => {
 
   beforeEach(() => {
     prisma = {
+      $transaction: jest.fn((operations: Promise<unknown>[]) =>
+        Promise.all(operations),
+      ),
       user: {
         upsert: jest.fn(),
         findUnique: jest.fn(),
@@ -26,6 +44,20 @@ describe('UserRepository', () => {
       userSettings: {
         findUnique: jest.fn(),
         upsert: jest.fn(),
+        deleteMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      plant: {
+        findMany: jest.fn(),
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      seed: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      harvest: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+      },
+      strain: {
+        updateMany: jest.fn().mockResolvedValue({ count: 1 }),
       },
     }
 
@@ -231,6 +263,67 @@ describe('UserRepository', () => {
         update: { theme: 'dark' },
       })
       expect(result).toEqual(settings)
+    })
+  })
+
+  describe('findPlantImagePublicIds', () => {
+    it('returns only non-null image public IDs', async () => {
+      prisma.plant.findMany.mockResolvedValue([
+        { imagePublicId: 'plants/u1/a' },
+        { imagePublicId: null },
+        { imagePublicId: 'plants/u1/b' },
+      ])
+
+      const result = await repo.findPlantImagePublicIds('u1')
+
+      expect(prisma.plant.findMany).toHaveBeenCalledWith({
+        where: { userId: 'u1', imagePublicId: { not: null } },
+        select: { imagePublicId: true },
+      })
+      expect(result).toEqual(['plants/u1/a', 'plants/u1/b'])
+    })
+
+    it('returns an empty array when the user has no images', async () => {
+      prisma.plant.findMany.mockResolvedValue([])
+
+      await expect(repo.findPlantImagePublicIds('u1')).resolves.toEqual([])
+    })
+  })
+
+  describe('softDeleteAccount', () => {
+    it('soft deletes owned models, settings, and the user in one transaction', async () => {
+      await repo.softDeleteAccount('u1')
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1)
+      expect(prisma.plant.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+        data: { active: false },
+      })
+      expect(prisma.seed.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+        data: { active: false },
+      })
+      expect(prisma.harvest.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+        data: { active: false },
+      })
+      expect(prisma.strain.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+        data: { active: false },
+      })
+      expect(prisma.userSettings.deleteMany).toHaveBeenCalledWith({
+        where: { userId: 'u1' },
+      })
+      expect(prisma.user.update).toHaveBeenCalledWith({
+        where: { id: 'u1' },
+        data: {
+          active: false,
+          deletedAt: expect.any(Date),
+          email: null,
+          name: null,
+          telephone: null,
+        },
+      })
     })
   })
 })

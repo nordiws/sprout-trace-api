@@ -1,10 +1,25 @@
 import { ForbiddenException, NotFoundException } from '@nestjs/common'
+import * as admin from 'firebase-admin'
+import { MediaService } from 'src/media/media.service'
 import { UserService } from './user.service'
 import { UserRepository } from './repository/user.repository'
+
+jest.mock('firebase-admin', () => {
+  const deleteUser = jest.fn()
+
+  return {
+    auth: jest.fn(() => ({ deleteUser })),
+    __deleteUser: deleteUser,
+  }
+})
+
+const mockDeleteUser = (admin as unknown as { __deleteUser: jest.Mock })
+  .__deleteUser
 
 describe('UserService', () => {
   let service: UserService
   let repo: jest.Mocked<UserRepository>
+  let mediaService: jest.Mocked<MediaService>
   const email = 'test@gmail.com'
   const tokenName = 'Token Name'
 
@@ -26,9 +41,18 @@ describe('UserService', () => {
       updateProfile: jest.fn(),
       findSettings: jest.fn(),
       upsertSettings: jest.fn(),
+      findPlantImagePublicIds: jest.fn(),
+      softDeleteAccount: jest.fn(),
     } as any
 
-    service = new UserService(repo)
+    mediaService = {
+      getStorageSignature: jest.fn(),
+      deleteAsset: jest.fn(),
+    } as any
+
+    mockDeleteUser.mockReset()
+
+    service = new UserService(repo, mediaService)
   })
 
   it('should return an existing unchanged user without writing', async () => {
@@ -299,6 +323,86 @@ describe('UserService', () => {
       await service.updateSettings('u1', {})
 
       expect(repo.upsertSettings).toHaveBeenCalledWith('u1', {})
+    })
+  })
+
+  describe('deleteAccount', () => {
+    const externalId = 'firebase-1'
+    const user = {
+      id: 'u1',
+      externalId,
+      email,
+      name: 'Jane',
+      active: true,
+    }
+
+    it('soft deletes the account, cleans up images, and deletes Firebase', async () => {
+      repo.findById.mockResolvedValue(user as any)
+      repo.findPlantImagePublicIds.mockResolvedValue(['img-a', 'img-b'])
+      repo.softDeleteAccount.mockResolvedValue()
+      mediaService.deleteAsset.mockResolvedValue()
+      mockDeleteUser.mockResolvedValue(undefined)
+
+      await service.deleteAccount('u1')
+
+      expect(repo.softDeleteAccount).toHaveBeenCalledWith('u1')
+      expect(mediaService.deleteAsset).toHaveBeenCalledTimes(2)
+      expect(mediaService.deleteAsset).toHaveBeenCalledWith('img-a')
+      expect(mediaService.deleteAsset).toHaveBeenCalledWith('img-b')
+      expect(mockDeleteUser).toHaveBeenCalledWith(externalId)
+    })
+
+    it('commits the database change before external cleanup', async () => {
+      repo.findById.mockResolvedValue(user as any)
+      repo.findPlantImagePublicIds.mockResolvedValue(['img-a'])
+      repo.softDeleteAccount.mockResolvedValue()
+      mediaService.deleteAsset.mockResolvedValue()
+      mockDeleteUser.mockResolvedValue(undefined)
+
+      await service.deleteAccount('u1')
+
+      const transactionOrder =
+        repo.softDeleteAccount.mock.invocationCallOrder[0]
+      const cleanupOrder = mediaService.deleteAsset.mock.invocationCallOrder[0]
+      const firebaseOrder = mockDeleteUser.mock.invocationCallOrder[0]
+
+      expect(transactionOrder).toBeLessThan(cleanupOrder)
+      expect(cleanupOrder).toBeLessThan(firebaseOrder)
+    })
+
+    it('logs image cleanup failures and still deletes Firebase', async () => {
+      repo.findById.mockResolvedValue(user as any)
+      repo.findPlantImagePublicIds.mockResolvedValue(['img-a'])
+      repo.softDeleteAccount.mockResolvedValue()
+      mediaService.deleteAsset.mockRejectedValue(new Error('cloudinary down'))
+      mockDeleteUser.mockResolvedValue(undefined)
+
+      await expect(service.deleteAccount('u1')).resolves.toBeUndefined()
+
+      expect(mockDeleteUser).toHaveBeenCalledWith(externalId)
+    })
+
+    it('logs Firebase failures and does not fail the request', async () => {
+      repo.findById.mockResolvedValue(user as any)
+      repo.findPlantImagePublicIds.mockResolvedValue([])
+      repo.softDeleteAccount.mockResolvedValue()
+      mockDeleteUser.mockRejectedValue(new Error('firebase down'))
+
+      await expect(service.deleteAccount('u1')).resolves.toBeUndefined()
+
+      expect(repo.softDeleteAccount).toHaveBeenCalledWith('u1')
+    })
+
+    it('throws NotFoundException and writes nothing when the user is missing', async () => {
+      repo.findById.mockResolvedValue(null)
+
+      await expect(service.deleteAccount('missing')).rejects.toThrow(
+        NotFoundException,
+      )
+
+      expect(repo.findPlantImagePublicIds).not.toHaveBeenCalled()
+      expect(repo.softDeleteAccount).not.toHaveBeenCalled()
+      expect(mockDeleteUser).not.toHaveBeenCalled()
     })
   })
 })

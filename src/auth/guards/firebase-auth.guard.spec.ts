@@ -97,10 +97,12 @@ describe('FirebaseAuthGuard', () => {
       )
 
       const testEmail = 'test@test.com'
+      const authTime = 1_700_000_000
       const mockDecodedToken = {
         uid: '123',
         email: testEmail,
         name: 'Test User',
+        auth_time: authTime,
       }
       const mockDbUser = {
         id: 'db-123',
@@ -121,6 +123,7 @@ describe('FirebaseAuthGuard', () => {
         email: testEmail,
         roles: [],
         username: 'Test User',
+        authTime,
       })
     })
 

@@ -28,6 +28,7 @@ describe('UsersController', () => {
       getProfile: jest.fn(),
       updateProfile: jest.fn(),
       updateSettings: jest.fn(),
+      deleteAccount: jest.fn(),
     } as any
 
     const module = await Test.createTestingModule({
@@ -78,5 +79,42 @@ describe('UsersController', () => {
 
     expect(service.updateSettings).toHaveBeenCalledWith(userId, dto)
     expect(result).toEqual(expected)
+  })
+
+  describe('deleteMe', () => {
+    it('deletes the account when authentication is fresh', async () => {
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+      service.deleteAccount.mockResolvedValue()
+
+      await controller.deleteMe({
+        ...user,
+        authTime: 1_700_000_000 - 10,
+      })
+
+      expect(service.deleteAccount).toHaveBeenCalledWith(userId)
+      nowSpy.mockRestore()
+    })
+
+    it('rejects a stale authentication', async () => {
+      const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(1_700_000_000_000)
+
+      await expect(
+        controller.deleteMe({
+          ...user,
+          authTime: 1_700_000_000 - 301,
+        }),
+      ).rejects.toThrow('Reauthentication required')
+
+      expect(service.deleteAccount).not.toHaveBeenCalled()
+      nowSpy.mockRestore()
+    })
+
+    it('rejects a missing authentication time', async () => {
+      await expect(controller.deleteMe(user)).rejects.toThrow(
+        'Reauthentication required',
+      )
+
+      expect(service.deleteAccount).not.toHaveBeenCalled()
+    })
   })
 })

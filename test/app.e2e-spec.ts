@@ -8,15 +8,19 @@ import { PrismaService } from '../src/prisma/prisma.service'
 
 jest.mock('firebase-admin', () => {
   const verifyIdToken = jest.fn()
+  const deleteUser = jest.fn()
 
   return {
-    auth: jest.fn(() => ({ verifyIdToken })),
+    auth: jest.fn(() => ({ verifyIdToken, deleteUser })),
     __verifyIdToken: verifyIdToken,
+    __deleteUser: deleteUser,
   }
 })
 
 const mockVerifyIdToken = (admin as unknown as { __verifyIdToken: jest.Mock })
   .__verifyIdToken
+const mockDeleteUser = (admin as unknown as { __deleteUser: jest.Mock })
+  .__deleteUser
 
 type SignatureResponse = {
   folder: string
@@ -69,12 +73,18 @@ type PrismaMock = {
   userSettings: {
     findUnique: jest.Mock
     upsert: jest.Mock
+    deleteMany: jest.Mock
   }
   seed: {
     findFirst: jest.Mock
+    updateMany: jest.Mock
   }
   harvest: {
     findFirst: jest.Mock
+    updateMany: jest.Mock
+  }
+  strain: {
+    updateMany: jest.Mock
   }
   plant: {
     count: jest.Mock
@@ -82,6 +92,7 @@ type PrismaMock = {
     findFirst: jest.Mock
     create: jest.Mock
     update: jest.Mock
+    updateMany: jest.Mock
   }
 }
 
@@ -167,12 +178,18 @@ describe('Sprout Trace API (e2e)', () => {
       userSettings: {
         findUnique: jest.fn(),
         upsert: jest.fn(),
+        deleteMany: jest.fn(),
       },
       seed: {
         findFirst: jest.fn(),
+        updateMany: jest.fn(),
       },
       harvest: {
         findFirst: jest.fn(),
+        updateMany: jest.fn(),
+      },
+      strain: {
+        updateMany: jest.fn(),
       },
       plant: {
         count: jest.fn(),
@@ -180,6 +197,7 @@ describe('Sprout Trace API (e2e)', () => {
         findFirst: jest.fn(),
         create: jest.fn(),
         update: jest.fn(),
+        updateMany: jest.fn(),
       },
     }
 
@@ -209,15 +227,23 @@ describe('Sprout Trace API (e2e)', () => {
       uid: user.externalId,
       email: user.email,
       name: user.name,
+      auth_time: Math.floor(Date.now() / 1000),
     })
+    mockDeleteUser.mockResolvedValue(undefined)
     prisma.$queryRaw.mockResolvedValue([{ '?column?': 1 }])
     prisma.user.findUnique.mockResolvedValue(user)
+    prisma.user.update.mockResolvedValue(user)
     prisma.userSettings.findUnique.mockResolvedValue(null)
+    prisma.userSettings.deleteMany.mockResolvedValue({ count: 1 })
     prisma.seed.findFirst.mockResolvedValue({ id: seedId })
+    prisma.seed.updateMany.mockResolvedValue({ count: 1 })
     prisma.harvest.findFirst.mockResolvedValue({ id: harvestId })
+    prisma.harvest.updateMany.mockResolvedValue({ count: 1 })
+    prisma.strain.updateMany.mockResolvedValue({ count: 1 })
     prisma.plant.count.mockResolvedValue(1)
     prisma.plant.findMany.mockResolvedValue([plant])
     prisma.plant.findFirst.mockResolvedValue(plant)
+    prisma.plant.updateMany.mockResolvedValue({ count: 1 })
   })
 
   afterAll(async () => {
@@ -541,5 +567,138 @@ describe('Sprout Trace API (e2e)', () => {
 
   it('GET /api/v1/users/me requires a bearer token', () => {
     return request(app.getHttpServer()).get(usersMePath).expect(401)
+  })
+
+  it('DELETE /api/v1/users/me requires a bearer token', () => {
+    return request(app.getHttpServer()).delete(usersMePath).expect(401)
+  })
+
+  it('DELETE /api/v1/users/me rejects a stale authentication', async () => {
+    mockVerifyIdToken.mockResolvedValue({
+      uid: user.externalId,
+      email: user.email,
+      name: user.name,
+      auth_time: Math.floor(Date.now() / 1000) - 301,
+    })
+
+    await request(app.getHttpServer())
+      .delete(usersMePath)
+      .set('Authorization', bearerToken)
+      .expect(401)
+
+    expect(prisma.user.update).not.toHaveBeenCalled()
+    expect(mediaProvider.deleteAsset).not.toHaveBeenCalled()
+    expect(mockDeleteUser).not.toHaveBeenCalled()
+  })
+
+  it('DELETE /api/v1/users/me soft deletes the account and cleans up', async () => {
+    const imagePublicIds = [
+      `plants/${user.id}/first`,
+      `plants/${user.id}/second`,
+    ]
+    prisma.plant.findMany.mockResolvedValue(
+      imagePublicIds.map((imagePublicId) => ({ imagePublicId })),
+    )
+    mediaProvider.deleteAsset.mockResolvedValue(undefined)
+
+    await request(app.getHttpServer())
+      .delete(usersMePath)
+      .set('Authorization', bearerToken)
+      .expect(204)
+
+    expect(prisma.plant.updateMany).toHaveBeenCalledWith({
+      where: { userId: user.id },
+      data: { active: false },
+    })
+    expect(prisma.seed.updateMany).toHaveBeenCalledWith({
+      where: { userId: user.id },
+      data: { active: false },
+    })
+    expect(prisma.harvest.updateMany).toHaveBeenCalledWith({
+      where: { userId: user.id },
+      data: { active: false },
+    })
+    expect(prisma.strain.updateMany).toHaveBeenCalledWith({
+      where: { userId: user.id },
+      data: { active: false },
+    })
+    expect(prisma.userSettings.deleteMany).toHaveBeenCalledWith({
+      where: { userId: user.id },
+    })
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: user.id },
+      data: {
+        active: false,
+        deletedAt: expect.any(Date) as unknown,
+        email: null,
+        name: null,
+        telephone: null,
+      },
+    })
+    expect(mediaProvider.deleteAsset).toHaveBeenCalledTimes(2)
+    expect(mediaProvider.deleteAsset).toHaveBeenCalledWith(imagePublicIds[0])
+    expect(mediaProvider.deleteAsset).toHaveBeenCalledWith(imagePublicIds[1])
+    expect(mockDeleteUser).toHaveBeenCalledWith(user.externalId)
+  })
+
+  it('DELETE /api/v1/users/me returns 403 after the account is deleted', async () => {
+    prisma.user.findUnique.mockResolvedValue({
+      ...user,
+      active: false,
+      email: null,
+      name: null,
+      telephone: null,
+    })
+
+    await request(app.getHttpServer())
+      .delete(usersMePath)
+      .set('Authorization', bearerToken)
+      .expect(403)
+
+    expect(prisma.user.update).not.toHaveBeenCalled()
+    expect(mockDeleteUser).not.toHaveBeenCalled()
+  })
+
+  it('allows a new sign-up with the same email after deletion', async () => {
+    const newUser = {
+      id: 'user-2',
+      externalId: 'firebase-2',
+      email: 'api@example.com',
+      name: 'api',
+      telephone: null,
+      active: true,
+      settings: null,
+    }
+
+    prisma.user.findUnique
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(newUser)
+    prisma.user.upsert.mockResolvedValue(newUser)
+    mockVerifyIdToken.mockResolvedValue({
+      uid: newUser.externalId,
+      email: newUser.email,
+      name: newUser.name,
+      auth_time: Math.floor(Date.now() / 1000),
+    })
+
+    const response = await request(app.getHttpServer())
+      .get(usersMePath)
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const body = response.body as UserProfileResponse
+
+    expect(body.id).toBe(newUser.id)
+    expect(body.email).toBe(newUser.email)
+    expect(prisma.user.upsert).toHaveBeenCalledWith({
+      where: { externalId: newUser.externalId },
+      update: { email: newUser.email },
+      create: {
+        externalId: newUser.externalId,
+        email: newUser.email,
+        name: newUser.name,
+        active: true,
+      },
+    })
   })
 })
