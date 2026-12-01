@@ -34,4 +34,8 @@ export default interface IUserRepository {
     userId: string,
     data: Partial<UserSettingsInput>,
   ): Promise<UserSettings>
+
+  findPlantImagePublicIds(userId: string): Promise<string[]>
+
+  softDeleteAccount(userId: string): Promise<void>
 }

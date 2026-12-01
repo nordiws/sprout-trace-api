@@ -1,9 +1,12 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common'
 import { User } from '@prisma/client'
+import * as admin from 'firebase-admin'
+import { MediaService } from 'src/media/media.service'
 import { UserRepository } from './repository/user.repository'
 import { UpdateProfileDTO } from './dto/update-profile.dto'
 import { UpdateUserSettingsDTO } from './dto/update-user-settings.dto'
@@ -15,9 +18,16 @@ import {
   UserWithSettings,
 } from './repository/user.repository.types'
 
+const USER_NOT_FOUND = 'User not found'
+
 @Injectable()
 export class UserService {
-  constructor(private readonly repo: UserRepository) {}
+  private readonly logger = new Logger(UserService.name)
+
+  constructor(
+    private readonly repo: UserRepository,
+    private readonly mediaService: MediaService,
+  ) {}
 
   async resolveFromExternalIdentity(params: {
     externalId: string
@@ -43,7 +53,7 @@ export class UserService {
   async getProfile(userId: string): Promise<UserProfileResponseDTO> {
     const user = await this.repo.findByIdWithSettings(userId)
     if (!user) {
-      throw new NotFoundException('User not found')
+      throw new NotFoundException(USER_NOT_FOUND)
     }
 
     return this.toProfileResponse(user)
@@ -55,7 +65,7 @@ export class UserService {
   ): Promise<UserProfileResponseDTO> {
     const user = await this.repo.findByIdWithSettings(userId)
     if (!user) {
-      throw new NotFoundException('User not found')
+      throw new NotFoundException(USER_NOT_FOUND)
     }
 
     const changes: UserProfileInput = {}
@@ -99,6 +109,41 @@ export class UserService {
 
     const settings = await this.repo.upsertSettings(userId, changes)
     return UserSettingsDTO.fromEntity(settings)
+  }
+
+  async deleteAccount(userId: string): Promise<void> {
+    const user = await this.repo.findById(userId)
+    if (!user) {
+      throw new NotFoundException(USER_NOT_FOUND)
+    }
+
+    const imagePublicIds = await this.repo.findPlantImagePublicIds(userId)
+
+    // Commit the database changes first: a Cloudinary or Firebase outage must
+    // not leave a deleted account usable.
+    await this.repo.softDeleteAccount(userId)
+
+    const cleanupResults = await Promise.allSettled(
+      imagePublicIds.map((publicId) => this.mediaService.deleteAsset(publicId)),
+    )
+
+    cleanupResults.forEach((result, index) => {
+      if (result.status === 'rejected') {
+        this.logger.error(
+          `Failed to delete Cloudinary asset ${imagePublicIds[index]} for user ${userId}`,
+          result.reason instanceof Error ? result.reason.stack : undefined,
+        )
+      }
+    })
+
+    try {
+      await admin.auth().deleteUser(user.externalId)
+    } catch (error) {
+      this.logger.error(
+        `Failed to delete Firebase user ${user.externalId} for deleted account ${userId}`,
+        error instanceof Error ? error.stack : undefined,
+      )
+    }
   }
 
   private updateIdentityIfNeeded(

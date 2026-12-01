@@ -73,6 +73,7 @@ export class FirebaseAuthGuard implements CanActivate {
       email: dbUser.email ?? undefined,
       roles,
       username: dbUser.name ?? undefined,
+      authTime: payload.auth_time,
     }
   }
 }

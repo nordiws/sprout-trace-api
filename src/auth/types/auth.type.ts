@@ -3,4 +3,5 @@ export interface CurrentUserContext {
   email?: string
   roles?: string[]
   username?: string
+  authTime?: number
 }

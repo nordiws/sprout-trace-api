@@ -1,6 +1,16 @@
-import { Body, Controller, Get, Patch } from '@nestjs/common'
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
+  UnauthorizedException,
+} from '@nestjs/common'
 import {
   ApiBearerAuth,
+  ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
@@ -44,5 +54,25 @@ export class UsersController {
     @Body() dto: UpdateUserSettingsDTO,
   ) {
     return this.userService.updateSettings(user.id, dto)
+  }
+
+  @Delete('me')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: 'Delete the current account' })
+  @ApiNoContentResponse({ description: 'Account deleted' })
+  async deleteMe(@CurrentUser() user: CurrentUserContext): Promise<void> {
+    this.assertRecentAuth(user.authTime)
+    await this.userService.deleteAccount(user.id)
+  }
+
+  private assertRecentAuth(authTime?: number): void {
+    if (!authTime) {
+      throw new UnauthorizedException('Reauthentication required')
+    }
+
+    const now = Math.floor(Date.now() / 1000)
+    if (now - authTime > 300) {
+      throw new UnauthorizedException('Reauthentication required')
+    }
   }
 }

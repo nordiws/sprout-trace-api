@@ -15,6 +15,7 @@ model User {
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
   active     Boolean   @default(true)
+  deletedAt  DateTime?
   harvests   Harvest[]
   plants     Plant[]
   seeds      Seed[]

@@ -82,6 +82,49 @@ export class UserRepository implements IUserRepository {
     })
   }
 
+  async findPlantImagePublicIds(userId: string): Promise<string[]> {
+    const plants = await this.prisma.plant.findMany({
+      where: { userId, imagePublicId: { not: null } },
+      select: { imagePublicId: true },
+    })
+
+    return plants
+      .map((plant) => plant.imagePublicId)
+      .filter((publicId): publicId is string => Boolean(publicId))
+  }
+
+  async softDeleteAccount(userId: string): Promise<void> {
+    await this.prisma.$transaction([
+      this.prisma.plant.updateMany({
+        where: { userId },
+        data: { active: false },
+      }),
+      this.prisma.seed.updateMany({
+        where: { userId },
+        data: { active: false },
+      }),
+      this.prisma.harvest.updateMany({
+        where: { userId },
+        data: { active: false },
+      }),
+      this.prisma.strain.updateMany({
+        where: { userId },
+        data: { active: false },
+      }),
+      this.prisma.userSettings.deleteMany({ where: { userId } }),
+      this.prisma.user.update({
+        where: { id: userId },
+        data: {
+          active: false,
+          deletedAt: new Date(),
+          email: null,
+          name: null,
+          telephone: null,
+        },
+      }),
+    ])
+  }
+
   private updateUser(id: string, data: UserProfileInput): Promise<User> {
     return this.prisma.user.update({
       where: { id },
