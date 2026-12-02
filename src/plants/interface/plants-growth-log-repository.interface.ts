@@ -1,4 +1,4 @@
-import { Prisma } from '@prisma/client'
+import { PlantGrowthLogType, Prisma } from '@prisma/client'
 import type { GrowthLogPage } from '../repository/plants-growth-log.repository'
 import type { PlantGrowthLogWithDetails } from '../repository/plants.repository.types'
 import { GrowthLogFilterDTO } from '../dto/growth-log-filter.dto'
@@ -14,6 +14,7 @@ export interface IPlantsGrowthLogRepository {
     filters?: {
       page?: number
       limit?: number
+      type?: PlantGrowthLogType
       from?: string
       to?: string
     },

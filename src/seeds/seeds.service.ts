@@ -14,6 +14,11 @@ import { SeedDetailsDTO } from './dto/seed-details.dto'
 import { CreateSeedDTO } from './dto/create-seed.dto'
 import { UpdateSeedDTO } from './dto/update-seed.dto'
 import { OwnershipService } from 'src/common/services/ownership.service'
+import {
+  BATCH_DELETE_ERROR_CODES,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
+import { runBatchDelete } from 'src/common/utils/batch-delete.util'
 
 @Injectable()
 export class SeedsService {
@@ -78,6 +83,17 @@ export class SeedsService {
 
     const seed = await this.seedsRepository.update(userId, id, updateInput)
     return SeedDetailsDTO.fromEntity(seed)
+  }
+
+  async batchDelete(
+    userId: string,
+    ids: string[],
+  ): Promise<BatchDeleteResponseDTO> {
+    return runBatchDelete(
+      ids,
+      (id) => this.softDelete(userId, id),
+      BATCH_DELETE_ERROR_CODES.HAS_ACTIVE_PLANTS,
+    )
   }
 
   async softDelete(userId: string, id: string): Promise<void> {

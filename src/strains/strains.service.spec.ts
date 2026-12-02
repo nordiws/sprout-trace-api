@@ -255,6 +255,36 @@ describe('StrainsService', () => {
     })
   })
 
+  describe('batchDelete', () => {
+    it('reports dependency and missing-strain failures per item', async () => {
+      strainsRepository.findOne
+        .mockResolvedValueOnce(strainEntity as any)
+        .mockResolvedValueOnce(strainEntity as any)
+        .mockResolvedValueOnce(null)
+      strainsRepository.hasActiveDependents
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true)
+      strainsRepository.softDelete.mockResolvedValue()
+
+      const result = await service.batchDelete(userId, [
+        strainId,
+        'blocked',
+        'missing',
+      ])
+
+      expect(result.deleted).toEqual([strainId])
+      expect(result.failed).toEqual([
+        {
+          id: 'blocked',
+          code: 'HAS_ACTIVE_DEPENDENTS',
+          message:
+            'Cannot delete strain while active plants or seeds reference it',
+        },
+        { id: 'missing', code: 'NOT_FOUND', message: 'Strain not found' },
+      ])
+    })
+  })
+
   describe('softDelete', () => {
     it('should soft delete strain after existence check', async () => {
       strainsRepository.findOne.mockResolvedValue(strainEntity as any)

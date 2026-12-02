@@ -57,6 +57,8 @@ describe('HarvestsService', () => {
             update: jest.fn(),
             softDelete: jest.fn<Promise<void>, [string, string]>(),
             hasActiveDependents: jest.fn(),
+            findPlants: jest.fn(),
+            findTimeline: jest.fn(),
           },
         },
         {
@@ -235,6 +237,86 @@ describe('HarvestsService', () => {
         ConflictException,
       )
       expect(harvestsRepository.softDelete).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('findPlants', () => {
+    it('returns the paginated plants of an existing harvest', async () => {
+      harvestsRepository.findOne.mockResolvedValue(harvestEntity)
+      harvestsRepository.findPlants.mockResolvedValue({ data: [], total: 12 })
+
+      const result = await service.findPlants(userId, harvestId, {
+        page: 2,
+        limit: 5,
+      })
+
+      expect(harvestsRepository.findOne).toHaveBeenCalledWith(userId, harvestId)
+      expect(harvestsRepository.findPlants).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+        { page: 2, limit: 5 },
+      )
+      expect(result.data).toEqual([])
+      expect(result.pagination).toEqual(PaginationDTO.mapper(2, 5, 12))
+    })
+
+    it('throws when the harvest does not belong to the user', async () => {
+      harvestsRepository.findOne.mockResolvedValue(null)
+
+      await expect(
+        service.findPlants(userId, harvestId, { page: 1, limit: 10 }),
+      ).rejects.toThrow(NotFoundException)
+      expect(harvestsRepository.findPlants).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('findTimeline', () => {
+    it('returns the paginated timeline of an existing harvest', async () => {
+      harvestsRepository.findOne.mockResolvedValue(harvestEntity)
+      harvestsRepository.findTimeline.mockResolvedValue({ data: [], total: 3 })
+
+      const result = await service.findTimeline(userId, harvestId, {
+        page: 1,
+        limit: 20,
+        from: timelineDateIso,
+      })
+
+      expect(harvestsRepository.findTimeline).toHaveBeenCalledWith(
+        userId,
+        harvestId,
+        { page: 1, limit: 20, from: timelineDateIso },
+      )
+      expect(result.data).toEqual([])
+      expect(result.pagination).toEqual(PaginationDTO.mapper(1, 20, 3))
+    })
+  })
+
+  describe('batchDelete', () => {
+    it('reports not-found and dependency failures per item', async () => {
+      harvestsRepository.findOne
+        .mockResolvedValueOnce(harvestEntity)
+        .mockResolvedValueOnce(harvestEntity)
+        .mockResolvedValueOnce(null)
+      harvestsRepository.hasActiveDependents
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true)
+      harvestsRepository.softDelete.mockResolvedValue(undefined)
+
+      const result = await service.batchDelete(userId, [
+        harvestId,
+        'blocked',
+        'missing',
+      ])
+
+      expect(result.deleted).toEqual([harvestId])
+      expect(result.failed).toEqual([
+        {
+          id: 'blocked',
+          code: 'HAS_ACTIVE_PLANTS',
+          message: 'Cannot delete harvest while active plants reference it',
+        },
+        { id: 'missing', code: 'NOT_FOUND', message: expect.any(String) },
+      ])
     })
   })
 

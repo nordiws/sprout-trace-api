@@ -11,6 +11,11 @@ type PrismaMock = {
   plant: {
     count: jest.Mock
     aggregate: jest.Mock
+    findMany: jest.Mock
+  }
+  harvestTimeline: {
+    count: jest.Mock
+    findMany: jest.Mock
   }
   $transaction: jest.Mock
 }
@@ -62,6 +67,11 @@ describe('HarvestsRepository', () => {
       plant: {
         count: jest.fn(),
         aggregate: jest.fn(),
+        findMany: jest.fn(),
+      },
+      harvestTimeline: {
+        count: jest.fn(),
+        findMany: jest.fn(),
       },
       $transaction: jest.fn(),
     }
@@ -308,6 +318,65 @@ describe('HarvestsRepository', () => {
         where: { id: 'h1', userId: 'user-1', active: true },
         data: { active: false },
       })
+    })
+  })
+
+  describe('findPlants', () => {
+    it('pages the active plants of an owned harvest', async () => {
+      prisma.$transaction.mockResolvedValue([1, [{ id: 'p1' }]] as any)
+
+      const result = await repo.findPlants('user-1', 'h1', {
+        page: 2,
+        limit: 5,
+      } as any)
+
+      const where = {
+        harvestId: 'h1',
+        userId: 'user-1',
+        active: true,
+        harvest: { userId: 'user-1', active: true },
+      }
+
+      expect(prisma.plant.count).toHaveBeenCalledWith({ where })
+      expect(prisma.plant.findMany).toHaveBeenCalledWith({
+        where,
+        include: plantInclude,
+        orderBy: { createdAt: 'desc' },
+        skip: 5,
+        take: 5,
+      })
+      expect(result).toEqual({ data: [{ id: 'p1' }], total: 1 })
+    })
+  })
+
+  describe('findTimeline', () => {
+    it('pages the timeline with a date range', async () => {
+      prisma.$transaction.mockResolvedValue([1, [{ id: 't1' }]] as any)
+
+      const result = await repo.findTimeline('user-1', 'h1', {
+        page: 3,
+        limit: 10,
+        from: '2026-01-01T00:00:00.000Z',
+        to: '2026-02-01T00:00:00.000Z',
+      } as any)
+
+      const where = {
+        harvestId: 'h1',
+        harvest: { userId: 'user-1', active: true },
+        date: {
+          gte: new Date('2026-01-01T00:00:00.000Z'),
+          lte: new Date('2026-02-01T00:00:00.000Z'),
+        },
+      }
+
+      expect(prisma.harvestTimeline.count).toHaveBeenCalledWith({ where })
+      expect(prisma.harvestTimeline.findMany).toHaveBeenCalledWith({
+        where,
+        orderBy: { date: 'asc' },
+        skip: 20,
+        take: 10,
+      })
+      expect(result).toEqual({ data: [{ id: 't1' }], total: 1 })
     })
   })
 

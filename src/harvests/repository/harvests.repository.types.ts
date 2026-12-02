@@ -15,3 +15,13 @@ export type HarvestWithPlantsStrainsTimeline = HarvestWithPlants & {
     timeline: number
   }
 }
+
+export type HarvestTimelinePage = {
+  data: HarvestTimeline[]
+  total: number
+}
+
+export type HarvestPlantsPage = {
+  data: PlantWithStrain[]
+  total: number
+}

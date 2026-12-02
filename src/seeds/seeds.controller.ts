@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -24,6 +26,10 @@ import {
 } from '@nestjs/swagger'
 import { SeedResponseDTO } from './dto/seed-response.dto'
 import { SeedDetailsDTO } from './dto/seed-details.dto'
+import {
+  BatchDeleteDTO,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
 
 @ApiTags('seeds')
 @ApiBearerAuth()
@@ -49,6 +55,17 @@ export class SeedsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.seedsService.findOne(user.id, id)
+  }
+
+  @Post('batch-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Soft delete multiple seeds' })
+  @ApiOkResponse({ type: BatchDeleteResponseDTO })
+  batchDelete(
+    @CurrentUser() user: CurrentUserContext,
+    @Body() dto: BatchDeleteDTO,
+  ) {
+    return this.seedsService.batchDelete(user.id, dto.ids)
   }
 
   @Post()

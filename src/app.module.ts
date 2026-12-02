@@ -8,6 +8,7 @@ import { SeedsModule } from './seeds/seeds.module'
 import { StrainsModule } from './strains/strains.module'
 import { HarvestsModule } from './harvests/harvests.module'
 import { MetadataModule } from './metadata/metadata.module'
+import { DashboardModule } from './dashboard/dashboard.module'
 import { PrismaModule } from './prisma/prisma.module'
 import { UserModule } from './users/user.module'
 import { AuthModule } from './auth/auth.module'
@@ -30,6 +31,7 @@ import { LoggingInterceptor } from './common/interceptors/logging.interceptor'
     StrainsModule,
     HarvestsModule,
     MetadataModule,
+    DashboardModule,
     PrismaModule,
     UserModule,
     AuthModule,

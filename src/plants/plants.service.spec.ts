@@ -480,6 +480,92 @@ describe('PlantsService', () => {
     })
   })
 
+  describe('batchDelete', () => {
+    it('returns mixed deleted and failed items without aborting', async () => {
+      plantsRepository.findOne
+        .mockResolvedValueOnce(plantEntity)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce({ ...plantEntity, id: 'plant-2' })
+      plantsRepository.softDelete
+        .mockResolvedValueOnce(undefined)
+        .mockRejectedValueOnce(new Error('unexpected'))
+
+      const result = await service.batchDelete(userId, [
+        plantId,
+        'missing',
+        'plant-2',
+      ])
+
+      expect(result.deleted).toEqual([plantId])
+      expect(result.failed).toEqual([
+        {
+          id: 'missing',
+          code: 'NOT_FOUND',
+          message: 'Plant not found',
+        },
+        {
+          id: 'plant-2',
+          code: 'DELETE_FAILED',
+          message: 'unexpected',
+        },
+      ])
+    })
+
+    it('reports the image cleanup failure without failing a deleted plant', async () => {
+      plantsRepository.findOne.mockResolvedValue({
+        ...plantEntity,
+        imagePublicId: `plants/${userId}/image`,
+      })
+      plantsRepository.softDelete.mockResolvedValue(undefined)
+      mediaService.deleteAsset.mockRejectedValue(new Error('cloudinary'))
+
+      const result = await service.batchDelete(userId, [plantId])
+
+      expect(result).toEqual({ deleted: [plantId], failed: [] })
+    })
+  })
+
+  describe('findPlantGrowthLogs', () => {
+    it('applies the type and pagination filters to the plant timeline', async () => {
+      plantsRepository.findOne.mockResolvedValue(plantEntity)
+      growthLogRepository.findTimelineForPlant.mockResolvedValue({
+        data: [plantGrowthLogEntity],
+        total: 12,
+      })
+
+      const result = await service.findPlantGrowthLogs(userId, plantId, {
+        page: 2,
+        limit: 5,
+        type: PlantGrowthLogType.MEASUREMENT,
+        from: plantedDateIso,
+        to: expectedHarvestDateIso,
+      })
+
+      expect(growthLogRepository.findTimelineForPlant).toHaveBeenCalledWith(
+        userId,
+        plantId,
+        harvestId,
+        {
+          page: 2,
+          limit: 5,
+          type: PlantGrowthLogType.MEASUREMENT,
+          from: plantedDateIso,
+          to: expectedHarvestDateIso,
+        },
+      )
+      expect(result.data).toHaveLength(1)
+      expect(result.pagination).toEqual(PaginationDTO.mapper(2, 5, 12))
+    })
+
+    it('throws when the plant does not belong to the user', async () => {
+      plantsRepository.findOne.mockResolvedValue(null)
+
+      await expect(
+        service.findPlantGrowthLogs(userId, plantId, { page: 1, limit: 10 }),
+      ).rejects.toThrow('Plant not found')
+    })
+  })
+
   describe('addGrowthLog', () => {
     it('should add growth log after plant existence check', async () => {
       const dto: PlantGrowthLogBaseDTO = {

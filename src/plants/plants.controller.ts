@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -29,6 +31,12 @@ import { PlantDetailsDTO } from './dto/plant-details.dto'
 import { PlantDTO } from './dto/plant.dto'
 import { PlantDetailsQueryDTO } from './dto/plant-details-query.dto'
 import { PlantGrowthLogDTO } from './dto/plant-growth-log.dto'
+import { PlantGrowthLogFilterDTO } from './dto/plant-growth-log-filter.dto'
+import { GrowthLogResponseDTO } from './dto/growth-log-response.dto'
+import {
+  BatchDeleteDTO,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
 
 @ApiTags('plants')
 @ApiBearerAuth()
@@ -46,6 +54,17 @@ export class PlantsController {
     return this.plantsService.findAll(user.id, filters)
   }
 
+  @Get(':id/growth-logs')
+  @ApiOperation({ summary: 'List growth logs for a plant' })
+  @ApiOkResponse({ type: GrowthLogResponseDTO })
+  findGrowthLogs(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) plantId: string,
+    @Query() filters: PlantGrowthLogFilterDTO,
+  ) {
+    return this.plantsService.findPlantGrowthLogs(user.id, plantId, filters)
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get plant details' })
   @ApiOkResponse({ type: PlantDetailsDTO })
@@ -55,6 +74,17 @@ export class PlantsController {
     @Query() filters: PlantDetailsQueryDTO,
   ) {
     return this.plantsService.findOne(user.id, id, filters)
+  }
+
+  @Post('batch-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Soft delete multiple plants' })
+  @ApiOkResponse({ type: BatchDeleteResponseDTO })
+  batchDelete(
+    @CurrentUser() user: CurrentUserContext,
+    @Body() dto: BatchDeleteDTO,
+  ) {
+    return this.plantsService.batchDelete(user.id, dto.ids)
   }
 
   @Post()

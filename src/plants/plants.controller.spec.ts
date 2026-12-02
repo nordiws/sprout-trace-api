@@ -49,6 +49,8 @@ describe('PlantsController', () => {
       update: jest.fn(),
       softDelete: jest.fn(),
       addGrowthLog: jest.fn(),
+      findPlantGrowthLogs: jest.fn(),
+      batchDelete: jest.fn(),
     } as any
 
     const module = await Test.createTestingModule({
@@ -163,6 +165,39 @@ describe('PlantsController', () => {
       plantId,
       domainDto,
     )
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should list growth logs with the type and date filters', async () => {
+    const filters = {
+      page: 2,
+      limit: 5,
+      type: 'MEASUREMENT',
+      from: '2026-01-01T00:00:00.000Z',
+    } as any
+    const expectedResult = { data: [], pagination: {} }
+
+    service.findPlantGrowthLogs.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.findGrowthLogs(user, plantId, filters)
+
+    expect(service.findPlantGrowthLogs).toHaveBeenCalledWith(
+      userId,
+      plantId,
+      filters,
+    )
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should batch delete plants and return the mixed result', async () => {
+    const ids = [randomUUID(), randomUUID()]
+    const expectedResult = { deleted: [ids[0]], failed: [] }
+
+    service.batchDelete.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.batchDelete(user, { ids })
+
+    expect(service.batchDelete).toHaveBeenCalledWith(userId, ids)
     expect(result).toEqual(expectedResult)
   })
 })

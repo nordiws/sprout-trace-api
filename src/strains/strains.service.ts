@@ -13,6 +13,11 @@ import {
   NotFoundException,
 } from '@nestjs/common'
 import { StrainItemDTO } from './dto/strain-item.dto'
+import {
+  BATCH_DELETE_ERROR_CODES,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
+import { runBatchDelete } from 'src/common/utils/batch-delete.util'
 
 @Injectable()
 export class StrainsService {
@@ -71,6 +76,17 @@ export class StrainsService {
     await this.getStrain(userId, id)
     const updatedStrain = await this.strainsRepository.update(userId, id, dto)
     return StrainDTO.fromEntity(updatedStrain)
+  }
+
+  async batchDelete(
+    userId: string,
+    ids: string[],
+  ): Promise<BatchDeleteResponseDTO> {
+    return runBatchDelete(
+      ids,
+      (id) => this.softDelete(userId, id),
+      BATCH_DELETE_ERROR_CODES.HAS_ACTIVE_DEPENDENTS,
+    )
   }
 
   async softDelete(userId: string, id: string): Promise<void> {

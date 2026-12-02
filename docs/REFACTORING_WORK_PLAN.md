@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–12 completed and verified; Phase 13 proposed
+**Status:** Phases 0–12 completed and verified; Phase 13 approved and in progress (13A/13B done, 13C pending)
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`; Phase 12 results are in `docs/PHASE_12_RESULTS.md`. Phase 13 is proposed in `docs/PHASE_13_PLAN.md` and is not approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`; Phase 12 results are in `docs/PHASE_12_RESULTS.md`. Phase 13 is approved in `docs/PHASE_13_PLAN.md` with staged delivery 13A → 13B → 13C.
 
 ---
 
@@ -736,9 +736,11 @@ additive migration is applied (15 total); no seed was run.
 
 ---
 
-### Phase 13 — API follow-ups and contract gaps — 📝 proposed
+### Phase 13 — API follow-ups and contract gaps — 🚧 in progress
 
-**Status:** proposed; see `docs/PHASE_13_PLAN.md`. Not approved and not started.
+**Status:** approved and staged; see `docs/PHASE_13_PLAN.md`.
+**Progress:** 13A contract completeness and 13B read/batch endpoints are
+implemented. 13C (integration suite, CI trigger, dependency upgrades) is pending.
 **Scope:** complete the remaining response shapes, add the dashboard summary and
 detail sub-resources, add batch soft-delete endpoints, add an opt-in integration
 suite, upgrade dependencies, and fix the CI branch trigger. Additive routes and

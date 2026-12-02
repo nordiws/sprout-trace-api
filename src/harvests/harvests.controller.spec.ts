@@ -42,6 +42,9 @@ describe('HarvestsController', () => {
       update: jest.fn(),
       softDelete: jest.fn(),
       addTimelineEvent: jest.fn(),
+      findPlants: jest.fn(),
+      findTimeline: jest.fn(),
+      batchDelete: jest.fn(),
     } as any
 
     const mockPlantsService = {
@@ -201,6 +204,50 @@ describe('HarvestsController', () => {
       harvestId,
       filters,
     )
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should list the paginated plants of a harvest', async () => {
+    const filters = { page: 2, limit: 5 } as any
+    const expectedResult = { data: [], pagination: {} }
+
+    service.findPlants.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.findPlants(user, harvestId, filters)
+
+    expect(service.findPlants).toHaveBeenCalledWith(userId, harvestId, filters)
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should list the paginated timeline of a harvest', async () => {
+    const filters = {
+      page: 1,
+      limit: 10,
+      from: '2026-01-01T00:00:00.000Z',
+    } as any
+    const expectedResult = { data: [], pagination: {} }
+
+    service.findTimeline.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.findTimeline(user, harvestId, filters)
+
+    expect(service.findTimeline).toHaveBeenCalledWith(
+      userId,
+      harvestId,
+      filters,
+    )
+    expect(result).toEqual(expectedResult)
+  })
+
+  it('should batch delete harvests and return the mixed result', async () => {
+    const ids = [randomUUID(), randomUUID()]
+    const expectedResult = { deleted: [ids[0]], failed: [] }
+
+    service.batchDelete.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.batchDelete(user, { ids })
+
+    expect(service.batchDelete).toHaveBeenCalledWith(userId, ids)
     expect(result).toEqual(expectedResult)
   })
 })

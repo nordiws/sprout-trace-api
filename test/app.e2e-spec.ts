@@ -78,13 +78,18 @@ type PrismaMock = {
   seed: {
     findFirst: jest.Mock
     updateMany: jest.Mock
+    update: jest.Mock
+    count: jest.Mock
   }
   harvest: {
     findFirst: jest.Mock
+    findMany: jest.Mock
+    count: jest.Mock
     updateMany: jest.Mock
   }
   strain: {
     updateMany: jest.Mock
+    count: jest.Mock
   }
   plant: {
     count: jest.Mock
@@ -93,6 +98,15 @@ type PrismaMock = {
     create: jest.Mock
     update: jest.Mock
     updateMany: jest.Mock
+    groupBy: jest.Mock
+  }
+  plantGrowthLog: {
+    count: jest.Mock
+    findMany: jest.Mock
+  }
+  harvestTimeline: {
+    count: jest.Mock
+    findMany: jest.Mock
   }
 }
 
@@ -183,13 +197,18 @@ describe('Sprout Trace API (e2e)', () => {
       seed: {
         findFirst: jest.fn(),
         updateMany: jest.fn(),
+        update: jest.fn(),
+        count: jest.fn(),
       },
       harvest: {
         findFirst: jest.fn(),
+        findMany: jest.fn(),
+        count: jest.fn(),
         updateMany: jest.fn(),
       },
       strain: {
         updateMany: jest.fn(),
+        count: jest.fn(),
       },
       plant: {
         count: jest.fn(),
@@ -198,6 +217,15 @@ describe('Sprout Trace API (e2e)', () => {
         create: jest.fn(),
         update: jest.fn(),
         updateMany: jest.fn(),
+        groupBy: jest.fn(),
+      },
+      plantGrowthLog: {
+        count: jest.fn(),
+        findMany: jest.fn(),
+      },
+      harvestTimeline: {
+        count: jest.fn(),
+        findMany: jest.fn(),
       },
     }
 
@@ -237,6 +265,7 @@ describe('Sprout Trace API (e2e)', () => {
     prisma.userSettings.deleteMany.mockResolvedValue({ count: 1 })
     prisma.seed.findFirst.mockResolvedValue({ id: seedId })
     prisma.seed.updateMany.mockResolvedValue({ count: 1 })
+    prisma.seed.update.mockResolvedValue({ id: seedId, active: false })
     prisma.harvest.findFirst.mockResolvedValue({ id: harvestId })
     prisma.harvest.updateMany.mockResolvedValue({ count: 1 })
     prisma.strain.updateMany.mockResolvedValue({ count: 1 })
@@ -244,6 +273,15 @@ describe('Sprout Trace API (e2e)', () => {
     prisma.plant.findMany.mockResolvedValue([plant])
     prisma.plant.findFirst.mockResolvedValue(plant)
     prisma.plant.updateMany.mockResolvedValue({ count: 1 })
+    prisma.plant.groupBy.mockResolvedValue([])
+    prisma.strain.count.mockResolvedValue(1)
+    prisma.seed.count.mockResolvedValue(0)
+    prisma.harvest.count.mockResolvedValue(0)
+    prisma.harvest.findMany.mockResolvedValue([])
+    prisma.plantGrowthLog.count.mockResolvedValue(0)
+    prisma.plantGrowthLog.findMany.mockResolvedValue([])
+    prisma.harvestTimeline.count.mockResolvedValue(0)
+    prisma.harvestTimeline.findMany.mockResolvedValue([])
   })
 
   afterAll(async () => {
@@ -331,6 +369,12 @@ describe('Sprout Trace API (e2e)', () => {
           },
         },
         harvest: true,
+        motherPlant: {
+          select: {
+            id: true,
+            code: true,
+          },
+        },
       },
     })
   })
@@ -444,6 +488,182 @@ describe('Sprout Trace API (e2e)', () => {
       .expect(200)
 
     expect(mediaProvider.deleteAsset).toHaveBeenCalledWith(imagePublicId)
+  })
+
+  it('GET /api/v1/plants returns mother plant fields for clones', async () => {
+    prisma.plant.findMany.mockResolvedValue([
+      {
+        ...plant,
+        propagationType: 'CLONE',
+        motherPlantId: 'mother-1',
+        motherPlant: { id: 'mother-1', code: 'M001' },
+      },
+    ])
+
+    const response = await request(app.getHttpServer())
+      .get(plantsPath)
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const body = response.body as {
+      data: Array<{ motherPlantId?: string; motherPlantCode?: string }>
+    }
+
+    expect(body.data[0].motherPlantId).toBe('mother-1')
+    expect(body.data[0].motherPlantCode).toBe('M001')
+  })
+
+  it('GET /api/v1/dashboard/summary returns counts, monthly buckets and upcoming plants', async () => {
+    prisma.plant.groupBy.mockResolvedValue([
+      { status: 'VEGETATIVE', _count: { _all: 1 } },
+    ])
+
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/dashboard/summary?months=2&upcomingLimit=1')
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const body = response.body as {
+      counts: { plants: number; seeds: number }
+      plantStatusCounts: Record<string, number>
+      monthlyHarvests: Array<{
+        month: string
+        count: number
+        yieldTotal: number
+      }>
+      upcomingPlants: Array<{
+        code: string
+        strainName: string
+      }>
+    }
+
+    expect(body.counts.plants).toBe(1)
+    expect(body.counts.seeds).toBe(0)
+    expect(body.plantStatusCounts.VEGETATIVE).toBe(1)
+    expect(body.monthlyHarvests).toHaveLength(2)
+    expect(body.monthlyHarvests.every((bucket) => bucket.count === 0)).toBe(
+      true,
+    )
+    expect(body.upcomingPlants).toEqual([
+      expect.objectContaining({ code: plant.code, strainName: 'Blue Dream' }),
+    ])
+  })
+
+  it('GET /api/v1/plants/:id/growth-logs filters by type and paginates', async () => {
+    prisma.plantGrowthLog.count.mockResolvedValue(12)
+    prisma.plantGrowthLog.findMany.mockResolvedValue([])
+
+    const response = await request(app.getHttpServer())
+      .get(
+        `${plantsPath}/${plantId}/growth-logs?page=2&limit=5&type=MEASUREMENT`,
+      )
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const body = response.body as {
+      pagination: { page: number; total: number }
+    }
+
+    expect(body.pagination.page).toBe(2)
+    expect(body.pagination.total).toBe(12)
+
+    const countCalls = prisma.plantGrowthLog.count.mock.calls as unknown as [
+      [{ where: { type: string; OR: unknown[] } }],
+    ]
+    const where = countCalls[0][0].where
+
+    expect(where.type).toBe('MEASUREMENT')
+    expect(where.OR).toEqual([{ plantId }, { plantId: null }])
+  })
+
+  it('GET /api/v1/harvests/:id/plants returns a paginated plant list', async () => {
+    prisma.plant.count.mockResolvedValue(1)
+    prisma.plant.findMany.mockResolvedValue([plant])
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/harvests/${harvestId}/plants?page=2&limit=5`)
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const body = response.body as {
+      pagination: { page: number; total: number }
+      data: Array<{ code: string }>
+    }
+
+    expect(body.pagination.page).toBe(2)
+    expect(body.data[0].code).toBe(plant.code)
+    expect(prisma.plant.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ skip: 5, take: 5 }),
+    )
+  })
+
+  it('GET /api/v1/harvests/:id/timeline returns a paginated timeline', async () => {
+    prisma.harvestTimeline.count.mockResolvedValue(1)
+    prisma.harvestTimeline.findMany.mockResolvedValue([
+      {
+        id: '00000000-0000-4000-8000-000000000020',
+        date: new Date('2026-01-02T00:00:00.000Z'),
+        event: 'SEED_PLANTED',
+        description: 'Planted seeds',
+        harvestId,
+        createdAt: new Date('2026-01-02T00:00:00.000Z'),
+      },
+    ])
+
+    const response = await request(app.getHttpServer())
+      .get(`/api/v1/harvests/${harvestId}/timeline?page=1&limit=10`)
+      .set('Authorization', bearerToken)
+      .expect(200)
+
+    const body = response.body as { data: Array<{ event: string }> }
+
+    expect(body.data).toHaveLength(1)
+    expect(body.data[0].event).toBe('SEED_PLANTED')
+  })
+
+  it('POST /api/v1/plants/batch-delete returns per-item results', async () => {
+    const missingId = '00000000-0000-4000-8000-000000000099'
+    prisma.plant.findFirst
+      .mockResolvedValueOnce(plant)
+      .mockResolvedValueOnce(null)
+    prisma.plant.updateMany.mockResolvedValue({ count: 1 })
+
+    const response = await request(app.getHttpServer())
+      .post(`${plantsPath}/batch-delete`)
+      .set('Authorization', bearerToken)
+      .send({ ids: [plantId, missingId] })
+      .expect(200)
+
+    expect(response.body).toEqual({
+      deleted: [plantId],
+      failed: [
+        {
+          id: missingId,
+          code: 'NOT_FOUND',
+          message: 'Plant not found',
+        },
+      ],
+    })
+  })
+
+  it('POST /api/v1/seeds/batch-delete soft deletes an owned seed', async () => {
+    prisma.plant.count.mockResolvedValue(0)
+
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/seeds/batch-delete')
+      .set('Authorization', bearerToken)
+      .send({ ids: [seedId] })
+      .expect(200)
+
+    expect(response.body).toEqual({ deleted: [seedId], failed: [] })
+  })
+
+  it('POST /api/v1/harvests/batch-delete rejects a non-uuid id', async () => {
+    await request(app.getHttpServer())
+      .post('/api/v1/harvests/batch-delete')
+      .set('Authorization', bearerToken)
+      .send({ ids: ['not-a-uuid'] })
+      .expect(400)
   })
 
   it('GET /api/v1/users/me returns the profile with default settings', async () => {

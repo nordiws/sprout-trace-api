@@ -4,9 +4,13 @@ import { Harvest, Prisma } from '@prisma/client'
 import { PrismaService } from 'src/prisma/prisma.service'
 import { HarvestFiltersDTO } from '../dto/harvest-filter.dto'
 import {
+  HarvestTimelinePage,
   HarvestWithPlants,
   HarvestWithPlantsStrainsTimeline,
 } from './harvests.repository.types'
+import { PlantWithStrain } from 'src/plants/repository/plants.repository.types'
+import { HarvestPlantsQueryDTO } from '../dto/harvest-plants-query.dto'
+import { HarvestTimelineQueryDTO } from '../dto/harvest-timeline-query.dto'
 import {
   DEFAULT_HARVEST_PLANTS_LIMIT,
   DEFAULT_HARVEST_TIMELINE_LIMIT,
@@ -147,6 +151,62 @@ export class HarvestsRepository implements IHarvestsRepository {
       where: { id, userId, active: true },
       data: { active: false },
     })
+  }
+
+  async findPlants(
+    userId: string,
+    harvestId: string,
+    filters: HarvestPlantsQueryDTO,
+  ): Promise<{ data: PlantWithStrain[]; total: number }> {
+    const { page = 1, limit = 10 } = filters
+    const where: Prisma.PlantWhereInput = {
+      harvestId,
+      userId,
+      active: true,
+      harvest: { userId, active: true },
+    }
+
+    const [total, data] = await this.prisma.$transaction([
+      this.prisma.plant.count({ where }),
+      this.prisma.plant.findMany({
+        where,
+        include: harvestPlantInclude,
+        orderBy: { createdAt: 'desc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ])
+
+    return { data, total }
+  }
+
+  async findTimeline(
+    userId: string,
+    harvestId: string,
+    filters: HarvestTimelineQueryDTO,
+  ): Promise<HarvestTimelinePage> {
+    const { page = 1, limit = 10, from, to } = filters
+    const dateFilter: Prisma.DateTimeFilter = {
+      ...(from && { gte: new Date(from) }),
+      ...(to && { lte: new Date(to) }),
+    }
+    const where: Prisma.HarvestTimelineWhereInput = {
+      harvestId,
+      harvest: { userId, active: true },
+      ...(Object.keys(dateFilter).length > 0 && { date: dateFilter }),
+    }
+
+    const [total, data] = await this.prisma.$transaction([
+      this.prisma.harvestTimeline.count({ where }),
+      this.prisma.harvestTimeline.findMany({
+        where,
+        orderBy: { date: 'asc' },
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+    ])
+
+    return { data, total }
   }
 
   async hasActiveDependents(userId: string, id: string): Promise<boolean> {

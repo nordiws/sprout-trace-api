@@ -13,6 +13,16 @@ import { HarvestResponseDTO } from './dto/harvest-response.dto'
 import { UpdateHarvestDTO } from './dto/update-harvest.dto'
 import { PaginationDTO } from 'src/common/dto/pagination.dto'
 import { HarvestDTO } from './dto/harvest.dto'
+import { PlantDTO } from 'src/plants/dto/plant.dto'
+import { PlantResponseDTO } from 'src/plants/dto/plant-response.dto'
+import { HarvestPlantsQueryDTO } from './dto/harvest-plants-query.dto'
+import { HarvestTimelineQueryDTO } from './dto/harvest-timeline-query.dto'
+import { HarvestTimelineResponseDTO } from './dto/harvest-timeline-response.dto'
+import {
+  BATCH_DELETE_ERROR_CODES,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
+import { runBatchDelete } from 'src/common/utils/batch-delete.util'
 import { CreateHarvestTimelineDTO } from './dto/create-harvest-timeline.dto'
 import { HarvestTimelineDTO } from './dto/harvest-timeline.dto'
 import { HarvestTimelineRepository } from './repository/harvests-timeline.repository'
@@ -68,6 +78,44 @@ export class HarvestsService {
     return this.toDetails(harvest, filters, plantYieldTotal)
   }
 
+  async findPlants(
+    userId: string,
+    harvestId: string,
+    filters: HarvestPlantsQueryDTO,
+  ): Promise<PlantResponseDTO> {
+    await this.assertHarvestExists(userId, harvestId)
+    const { data, total } = await this.harvestsRepository.findPlants(
+      userId,
+      harvestId,
+      filters,
+    )
+    const pagination = PaginationDTO.mapper(filters.page, filters.limit, total)
+
+    return PlantResponseDTO.mapper(
+      data.map((plant) => PlantDTO.fromPlantWithStrain(plant)),
+      pagination,
+    )
+  }
+
+  async findTimeline(
+    userId: string,
+    harvestId: string,
+    filters: HarvestTimelineQueryDTO,
+  ): Promise<HarvestTimelineResponseDTO> {
+    await this.assertHarvestExists(userId, harvestId)
+    const { data, total } = await this.harvestsRepository.findTimeline(
+      userId,
+      harvestId,
+      filters,
+    )
+    const pagination = PaginationDTO.mapper(filters.page, filters.limit, total)
+
+    return HarvestTimelineResponseDTO.mapper(
+      data.map((event) => HarvestTimelineDTO.fromEntity(event)),
+      pagination,
+    )
+  }
+
   async create(
     userId: string,
     data: CreateHarvestDTO,
@@ -109,6 +157,17 @@ export class HarvestsService {
       id,
     )
     return this.toDetails(updatedHarvest, {}, plantYieldTotal)
+  }
+
+  async batchDelete(
+    userId: string,
+    ids: string[],
+  ): Promise<BatchDeleteResponseDTO> {
+    return runBatchDelete(
+      ids,
+      (id) => this.softDelete(userId, id),
+      BATCH_DELETE_ERROR_CODES.HAS_ACTIVE_PLANTS,
+    )
   }
 
   async softDelete(userId: string, id: string): Promise<void> {

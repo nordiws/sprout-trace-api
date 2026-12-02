@@ -1,10 +1,14 @@
 import { Harvest, Prisma } from '@prisma/client'
 import { HarvestFiltersDTO } from '../dto/harvest-filter.dto'
 import {
+  HarvestPlantsPage,
+  HarvestTimelinePage,
   HarvestWithPlants,
   HarvestWithPlantsStrainsTimeline,
 } from '../repository/harvests.repository.types'
 import { HarvestDetailsQueryDTO } from '../dto/harvest-details-query.dto'
+import { HarvestPlantsQueryDTO } from '../dto/harvest-plants-query.dto'
+import { HarvestTimelineQueryDTO } from '../dto/harvest-timeline-query.dto'
 
 export interface IHarvestsRepository {
   findAll(
@@ -28,4 +32,14 @@ export interface IHarvestsRepository {
   ): Promise<HarvestWithPlantsStrainsTimeline>
   softDelete(userId: string, id: string): Promise<void>
   hasActiveDependents(userId: string, id: string): Promise<boolean>
+  findPlants(
+    userId: string,
+    harvestId: string,
+    filters: HarvestPlantsQueryDTO,
+  ): Promise<HarvestPlantsPage>
+  findTimeline(
+    userId: string,
+    harvestId: string,
+    filters: HarvestTimelineQueryDTO,
+  ): Promise<HarvestTimelinePage>
 }

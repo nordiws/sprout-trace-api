@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common'
 import { PrismaService } from 'src/prisma/prisma.service'
 import { IPlantsGrowthLogRepository } from '../interface/plants-growth-log-repository.interface'
-import { Prisma } from '@prisma/client'
+import { PlantGrowthLogType, Prisma } from '@prisma/client'
 import { PlantGrowthLogWithDetails } from './plants.repository.types'
 import { GrowthLogFilterDTO } from '../dto/growth-log-filter.dto'
 
@@ -38,11 +38,12 @@ export class PlantGrowthLogRepository implements IPlantsGrowthLogRepository {
     filters: {
       page?: number
       limit?: number
+      type?: PlantGrowthLogType
       from?: string
       to?: string
     } = {},
   ): Promise<GrowthLogPage> {
-    const { page = 1, limit = 10, from, to } = filters
+    const { page = 1, limit = 10, type, from, to } = filters
     const dateFilter: Prisma.DateTimeFilter = {
       ...(from && { gte: new Date(from) }),
       ...(to && { lte: new Date(to) }),
@@ -52,6 +53,7 @@ export class PlantGrowthLogRepository implements IPlantsGrowthLogRepository {
       harvestId,
       harvest: { userId, active: true },
       OR: [{ plantId }, { plantId: null }],
+      ...(type && { type }),
       ...(Object.keys(dateFilter).length > 0 && { date: dateFilter }),
     }
 

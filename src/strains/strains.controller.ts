@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -25,6 +27,10 @@ import {
 import { StrainResponseDTO } from './dto/strain-response.dto'
 import { StrainDetailsDTO } from './dto/strain-details.dto'
 import { StrainDTO } from './dto/strain.dto'
+import {
+  BatchDeleteDTO,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
 
 @ApiTags('strains')
 @ApiBearerAuth()
@@ -50,6 +56,17 @@ export class StrainsController {
     @Param('id', new ParseUUIDPipe()) id: string,
   ) {
     return this.strainsService.findOne(user.id, id)
+  }
+
+  @Post('batch-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Soft delete multiple strains' })
+  @ApiOkResponse({ type: BatchDeleteResponseDTO })
+  batchDelete(
+    @CurrentUser() user: CurrentUserContext,
+    @Body() dto: BatchDeleteDTO,
+  ) {
+    return this.strainsService.batchDelete(user.id, dto.ids)
   }
 
   @Post()

@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -33,6 +35,14 @@ import { GrowthLogResponseDTO } from 'src/plants/dto/growth-log-response.dto'
 import { PlantGrowthLogDTO } from 'src/plants/dto/plant-growth-log.dto'
 import { PlantsService } from 'src/plants/plants.service'
 import { HarvestTimelineDTO } from './dto/harvest-timeline.dto'
+import { HarvestPlantsQueryDTO } from './dto/harvest-plants-query.dto'
+import { HarvestTimelineQueryDTO } from './dto/harvest-timeline-query.dto'
+import { HarvestTimelineResponseDTO } from './dto/harvest-timeline-response.dto'
+import { PlantResponseDTO } from 'src/plants/dto/plant-response.dto'
+import {
+  BatchDeleteDTO,
+  BatchDeleteResponseDTO,
+} from 'src/common/dto/batch-delete.dto'
 
 @ApiTags('harvests')
 @ApiBearerAuth()
@@ -53,6 +63,28 @@ export class HarvestsController {
     return this.harvestsService.findAll(user.id, filters)
   }
 
+  @Get(':id/plants')
+  @ApiOperation({ summary: 'List plants in a harvest' })
+  @ApiOkResponse({ type: PlantResponseDTO })
+  findPlants(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) harvestId: string,
+    @Query() filters: HarvestPlantsQueryDTO,
+  ) {
+    return this.harvestsService.findPlants(user.id, harvestId, filters)
+  }
+
+  @Get(':id/timeline')
+  @ApiOperation({ summary: 'List timeline events for a harvest' })
+  @ApiOkResponse({ type: HarvestTimelineResponseDTO })
+  findTimeline(
+    @CurrentUser() user: CurrentUserContext,
+    @Param('id', new ParseUUIDPipe()) harvestId: string,
+    @Query() filters: HarvestTimelineQueryDTO,
+  ) {
+    return this.harvestsService.findTimeline(user.id, harvestId, filters)
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get harvest details' })
   @ApiOkResponse({ type: HarvestDetailsDTO })
@@ -62,6 +94,17 @@ export class HarvestsController {
     @Query() filters: HarvestDetailsQueryDTO,
   ) {
     return this.harvestsService.findOne(user.id, id, filters)
+  }
+
+  @Post('batch-delete')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Soft delete multiple harvests' })
+  @ApiOkResponse({ type: BatchDeleteResponseDTO })
+  batchDelete(
+    @CurrentUser() user: CurrentUserContext,
+    @Body() dto: BatchDeleteDTO,
+  ) {
+    return this.harvestsService.batchDelete(user.id, dto.ids)
   }
 
   @Post()

@@ -35,6 +35,7 @@ describe('StrainsController', () => {
       create: jest.fn(),
       update: jest.fn(),
       softDelete: jest.fn(),
+      batchDelete: jest.fn(),
     } as any
 
     const module = await Test.createTestingModule({
@@ -119,5 +120,17 @@ describe('StrainsController', () => {
 
     expect(service.softDelete).toHaveBeenCalledWith(userId, strainId)
     expect(result).toBeUndefined()
+  })
+
+  it('should batch delete strains and return the mixed result', async () => {
+    const ids = [randomUUID(), randomUUID()]
+    const expectedResult = { deleted: [ids[0]], failed: [] }
+
+    service.batchDelete.mockResolvedValue(expectedResult as any)
+
+    const result = await controller.batchDelete(user, { ids })
+
+    expect(service.batchDelete).toHaveBeenCalledWith(userId, ids)
+    expect(result).toEqual(expectedResult)
   })
 })

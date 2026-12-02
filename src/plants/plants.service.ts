@@ -24,6 +24,9 @@ import {
 } from './dto/plant-details-query.dto'
 import { GrowthLogFilterDTO } from './dto/growth-log-filter.dto'
 import { GrowthLogResponseDTO } from './dto/growth-log-response.dto'
+import { PlantGrowthLogFilterDTO } from './dto/plant-growth-log-filter.dto'
+import { BatchDeleteResponseDTO } from 'src/common/dto/batch-delete.dto'
+import { runBatchDelete } from 'src/common/utils/batch-delete.util'
 import { PlantGrowthLogDTO } from './dto/plant-growth-log.dto'
 
 @Injectable()
@@ -137,6 +140,33 @@ export class PlantsService {
     const plant = await this.getPlant(userId, id)
     await this.plantsRepository.softDelete(userId, id)
     await this.deleteAssetQuietly(plant.imagePublicId)
+  }
+
+  async findPlantGrowthLogs(
+    userId: string,
+    plantId: string,
+    filters: PlantGrowthLogFilterDTO,
+  ): Promise<GrowthLogResponseDTO> {
+    const plant = await this.getPlant(userId, plantId)
+    const { data, total } = await this.growthLogRepository.findTimelineForPlant(
+      userId,
+      plant.id,
+      plant.harvestId,
+      filters,
+    )
+    const pagination = PaginationDTO.mapper(filters.page, filters.limit, total)
+
+    return {
+      pagination,
+      data: data.map((log) => PlantGrowthLogDTO.fromEntity(log)),
+    }
+  }
+
+  async batchDelete(
+    userId: string,
+    ids: string[],
+  ): Promise<BatchDeleteResponseDTO> {
+    return runBatchDelete(ids, (id) => this.softDelete(userId, id))
   }
 
   async addGrowthLog(

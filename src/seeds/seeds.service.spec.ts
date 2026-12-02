@@ -260,6 +260,35 @@ describe('SeedsService', () => {
     })
   })
 
+  describe('batchDelete', () => {
+    it('reports dependency and missing-seed failures per item', async () => {
+      seedsRepository.findOne
+        .mockResolvedValueOnce(seedEntity)
+        .mockResolvedValueOnce(seedEntity)
+        .mockResolvedValueOnce(null)
+      seedsRepository.hasActiveDependents
+        .mockResolvedValueOnce(false)
+        .mockResolvedValueOnce(true)
+      seedsRepository.softDelete.mockResolvedValue()
+
+      const result = await service.batchDelete(userId, [
+        seedId,
+        'blocked',
+        'missing',
+      ])
+
+      expect(result.deleted).toEqual([seedId])
+      expect(result.failed).toEqual([
+        {
+          id: 'blocked',
+          code: 'HAS_ACTIVE_PLANTS',
+          message: 'Cannot delete seed while active plants reference it',
+        },
+        { id: 'missing', code: 'NOT_FOUND', message: 'Seed not found' },
+      ])
+    })
+  })
+
   describe('softDelete', () => {
     it('should soft delete seed after existence check', async () => {
       seedsRepository.findOne.mockResolvedValue(seedEntity)
