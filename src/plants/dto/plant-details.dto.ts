@@ -34,8 +34,6 @@ export class PlantDetailsDTO extends PlantDTO {
   dryWeight?: number
   @ApiProperty({ enum: QualityGrade, required: false })
   quality?: QualityGrade
-  motherPlantId?: string
-  motherPlantCode?: string
   growthLogs?: PlantGrowthLogDTO[]
   growthLogsPagination?: PaginationDTO
 

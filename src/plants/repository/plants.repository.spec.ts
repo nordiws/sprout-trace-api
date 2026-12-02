@@ -19,10 +19,6 @@ const plantRelations = {
     },
   },
   harvest: true,
-}
-
-const plantDetailsRelations = {
-  ...plantRelations,
   motherPlant: {
     select: {
       id: true,
@@ -294,7 +290,7 @@ describe('PlantsRepository', () => {
 
       expect(prisma.plant.findFirst).toHaveBeenCalledWith({
         where: { id: 'p1', userId: 'user-1', active: true },
-        include: plantDetailsRelations,
+        include: plantRelations,
       })
 
       expect(result).toEqual({ id: 'p1' })

@@ -1,8 +1,8 @@
 import { PlantHealth, PlantPropagationType, PlantStatus } from '@prisma/client'
 import { ApiProperty } from '@nestjs/swagger'
 import {
+  PlantWithMother,
   PlantWithStrain,
-  PlantWithSeedStrainHarvest,
 } from '../repository/plants.repository.types'
 
 export class PlantDTO {
@@ -28,10 +28,10 @@ export class PlantDTO {
   lightCycle?: string
   @ApiProperty({ enum: PlantPropagationType })
   propagationType: PlantPropagationType
+  motherPlantId?: string
+  motherPlantCode?: string
 
-  static fromPlantWithSeedStrainHarvest(
-    entity: PlantWithSeedStrainHarvest,
-  ): PlantDTO {
+  static fromPlantWithSeedStrainHarvest(entity: PlantWithMother): PlantDTO {
     return {
       id: entity.id,
       code: entity.code,
@@ -52,6 +52,8 @@ export class PlantDTO {
       imagePublicId: entity.imagePublicId ?? undefined,
       lightCycle: entity.lightCycle ?? undefined,
       propagationType: entity.propagationType,
+      motherPlantId: entity.motherPlantId ?? undefined,
+      motherPlantCode: entity.motherPlant?.code ?? undefined,
     }
   }
 

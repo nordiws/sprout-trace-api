@@ -67,6 +67,11 @@ export class HarvestsRepository implements IHarvestsRepository {
             where: { active: true },
             include: harvestPlantInclude,
           },
+          _count: {
+            select: {
+              plants: { where: { active: true } },
+            },
+          },
         },
         skip: (page - 1) * limit,
         take: limit,

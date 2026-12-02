@@ -3,11 +3,15 @@ import { Plant, Prisma } from '@prisma/client'
 import { IPlantsRepository } from '../interface/plants-repository.interface'
 import { PlantFiltersDTO } from '../dto/plant-filter.dto'
 import { PrismaService } from 'src/prisma/prisma.service'
-import {
-  PlantWithMother,
-  PlantWithSeedStrainHarvest,
-} from './plants.repository.types'
+import { PlantWithMother } from './plants.repository.types'
 import { UpdatePlantDTO } from '../dto/update-plant.dto'
+
+const motherPlantRelation = {
+  select: {
+    id: true,
+    code: true,
+  },
+} as const
 
 const plantRelations = {
   seed: {
@@ -16,16 +20,7 @@ const plantRelations = {
     },
   },
   harvest: true,
-} as const
-
-const plantDetailsRelations = {
-  ...plantRelations,
-  motherPlant: {
-    select: {
-      id: true,
-      code: true,
-    },
-  },
+  motherPlant: motherPlantRelation,
 } as const
 
 @Injectable()
@@ -35,7 +30,7 @@ export class PlantsRepository implements IPlantsRepository {
   async findAllWithStrainSeedHarvest(
     userId: string,
     filters: PlantFiltersDTO,
-  ): Promise<{ data: PlantWithSeedStrainHarvest[]; total: number }> {
+  ): Promise<{ data: PlantWithMother[]; total: number }> {
     const {
       page = 1,
       limit = 10,
@@ -105,7 +100,7 @@ export class PlantsRepository implements IPlantsRepository {
     })
   }
 
-  create(data: Prisma.PlantCreateInput): Promise<PlantWithSeedStrainHarvest> {
+  create(data: Prisma.PlantCreateInput): Promise<PlantWithMother> {
     return this.prisma.plant.create({
       data,
       include: plantRelations,
@@ -116,7 +111,7 @@ export class PlantsRepository implements IPlantsRepository {
     userId: string,
     id: string,
     data: UpdatePlantDTO,
-  ): Promise<PlantWithSeedStrainHarvest> {
+  ): Promise<PlantWithMother> {
     return this.prisma.plant.update({
       where: {
         id,
@@ -197,7 +192,7 @@ export class PlantsRepository implements IPlantsRepository {
   ): Promise<PlantWithMother | null> {
     return this.prisma.plant.findFirst({
       where: { id, userId, active: true },
-      include: plantDetailsRelations,
+      include: plantRelations,
     })
   }
 }

@@ -13,6 +13,7 @@ export class SeedItemDTO {
   germinationRate: number | null
   inscriptionCode: string
   flavor: string
+  dateAdded: string
   createdAt: string
   totalSeeds: number
 
@@ -36,6 +37,7 @@ export class SeedItemDTO {
       germinationRate,
       inscriptionCode: entity.inscriptionCode,
       flavor: entity.flavor,
+      dateAdded: entity.dateAdded.toISOString(),
       createdAt: entity.createdAt.toISOString(),
       totalSeeds: entity.totalSeeds,
     }

@@ -1,10 +1,51 @@
 # Phase 13 Plan — API follow-ups and contract gaps
 
-**Status:** Proposed (not approved, not started)
+**Status:** Approved — staged implementation 13A → 13B → 13C
 **Date:** 2026-12-02
 **Repository:** `sprout-trace-api`
 **Baseline:** `7498f85` (`feature/open-code-refactors`)
 **Companion:** frontend `docs/FOLLOWUPS_PLAN.md`
+
+---
+
+## 0. Approved amendments and staging
+
+Validated against the API code at `67469e2`. The gap inventory is accurate, with
+these corrections:
+
+- **BE-13.3 stays additive.** Add `plantCount` and `plantsPreview` while keeping
+  the full `plants` array until the frontend ships WP-83. Replacing `plants` with
+  a preview would silently truncate the current list, CSV, and print reports.
+  The bounded-only payload is a later coordinated change.
+- **BE-13.4 is extended.** `monthlyHarvests` also returns `yieldTotal`, and
+  `upcomingPlants` also returns `strainName`; both are displayed today.
+  `upcomingPlants` excludes `HARVESTED` plants and uses UTC day boundaries.
+  Monthly bucketing may select only date/yield columns; it must not load full
+  harvest entities.
+- **BE-13.5 clarifies filters.** The plant growth-log route supports `type`,
+  `from`, and `to`, and keeps the current timeline semantics (plant logs plus
+  harvest-wide logs). Harvest timeline supports `from`/`to` in addition to
+  paging.
+- **BE-13.6 defines per-item codes.** Use `NOT_FOUND`, `HAS_ACTIVE_PLANTS`,
+  `HAS_ACTIVE_DEPENDENTS`, and `DELETE_FAILED`; all-failed batches still return
+  `200` with per-item results.
+- **BE-13.7 includes bootstrap work.** The integration suite must initialize
+  Firebase Admin for the emulator and add a disposable-database guard that
+  rejects non-local hosts. `docker-compose.yml` currently provides only
+  PostgreSQL.
+- **BE-13.8 uses the current baseline.** `npm audit` reports 76 total
+  vulnerabilities (2 low, 34 moderate, 35 high, 5 critical), not the Phase 8
+  count of 74.
+
+Implementation stages:
+
+| Stage | Items | Commit boundary |
+| --- | --- | --- |
+| 13A | BE-13.1, BE-13.2, BE-13.3 | Contract completeness |
+| 13B | BE-13.4, BE-13.5, BE-13.6 | Read and batch endpoints |
+| 13C | BE-13.7, BE-13.9, BE-13.8 | Integration, CI, dependencies |
+
+Phase 14 remains a preview only and is not approved.
 
 ---
 
@@ -102,9 +143,9 @@ update responses.
 
 ---
 
-### BE-13.3 · Bound the plants embedded in the harvest list
+### BE-13.3 · Add a bounded harvest plant preview
 
-**Contract:** change `GET /harvests` to return a bounded preview plus a count:
+**Contract:** add a preview and a count to `GET /harvests`:
 
 ```json
 {
@@ -113,7 +154,8 @@ update responses.
   "plantCount": 42,
   "plantsPreview": [
     { "id": "uuid", "code": "PL-000001", "status": "FLOWERING" }
-  ]
+  ],
+  "plants": []
 }
 ```
 
@@ -121,16 +163,20 @@ update responses.
 
 - `plantCount` is the number of active plants in the harvest.
 - `plantsPreview` returns at most 5 plants, ordered by `code`.
-- Keep `plants` for one release as a deprecated alias of `plantsPreview` so an
-  older frontend does not break. Remove it only after the frontend ships.
+- Keep the full `plants` array unchanged in this phase. It is the compatibility
+  path for the current frontend list, CSV, and print reports; replacing it with
+  the preview would silently truncate them.
+- The frontend adopts `plantCount`/`plantsPreview` in WP-83. A later coordinated
+  release can stop returning the full `plants` array.
 - Do not change `GET /harvests/:id`; detail keeps its paginated `plants` array
   and `plantsPagination`.
 
 **Acceptance**
 
-- A harvest with 100 plants returns `plantCount: 100` and at most 5 previews.
-- List payload size no longer grows with the number of plants.
-- Existing clients that read `plants` still see the preview subset.
+- A harvest with 100 plants returns `plantCount: 100`, at most 5 previews, and
+  the unchanged full `plants` array.
+- Existing clients that read `plants` see no behavior change.
+- The frontend can render the summary and stop rendering the full list.
 
 ---
 
@@ -159,12 +205,15 @@ GET /dashboard/summary?months=6&upcomingLimit=5
     "READY_TO_HARVEST": 3,
     "HARVESTED": 6
   },
-  "monthlyHarvests": [{ "month": "2026-07", "count": 2 }],
+  "monthlyHarvests": [
+    { "month": "2026-07", "count": 2, "yieldTotal": 120.5 }
+  ],
   "upcomingPlants": [
     {
       "id": "uuid",
       "code": "PL-000123",
       "status": "FLOWERING",
+      "strainName": "Blue Dream",
       "expectedHarvestDate": "2026-12-10"
     }
   ]
@@ -175,11 +224,14 @@ GET /dashboard/summary?months=6&upcomingLimit=5
 
 - `months` is 1–24 (default 6); `upcomingLimit` is 1–20 (default 5).
 - Counts are user-scoped and exclude soft-deleted rows.
-- `monthlyHarvests` groups completed harvests by `endDate` (fallback
-  `startDate`) in UTC and returns every month in the window, including zeroes.
-- `upcomingPlants` returns active plants with `expectedHarvestDate >= today`,
-  ordered by date ascending, then code.
-- Use `count`/`groupBy` queries; do not load full entity lists.
+- `monthlyHarvests` groups active, completed harvests by `endDate` (fallback
+  `startDate`) in UTC, returns every month in the window including zeroes, and
+  sums `totalYield` per bucket.
+- `upcomingPlants` returns active, non-`HARVESTED` plants with
+  `expectedHarvestDate` on or after the current UTC day, ordered by date
+  ascending, then code.
+- Use count/groupBy queries for totals. Monthly bucketing selects only the date
+  and yield columns; do not load full harvest entities.
 
 **Acceptance**
 
@@ -197,12 +249,16 @@ GET /dashboard/summary?months=6&upcomingLimit=5
 | --- | --- |
 | `GET /plants/:id/growth-logs?page&limit&type&from&to` | `{ data, pagination }` |
 | `GET /harvests/:id/plants?page&limit` | `{ data, pagination }` |
-| `GET /harvests/:id/timeline?page&limit` | `{ data, pagination }` |
+| `GET /harvests/:id/timeline?page&limit&from&to` | `{ data, pagination }` |
 
 **Rules**
 
 - Mirror the existing `GET /harvests/:id/growth-logs` pagination and filter
   shape.
+- The plant route keeps the current timeline semantics: it returns the plant's
+  own logs plus harvest-wide logs. Add the `type` filter to the timeline query.
+- The harvest timeline route supports the existing date-range filters in
+  addition to paging.
 - Reuse the detail repository filters so results match the embedded arrays.
 - Keep the existing detail endpoints unchanged; this is additive.
 - After the frontend adopts the sub-resources, a later release can stop
@@ -249,16 +305,19 @@ Response `200`:
 - `ids` is 1–100 UUIDs; duplicates are collapsed.
 - Process each item with the same rules as the single `DELETE` route.
 - Return per-item results; one failure does not abort the rest. This preserves
-  the frontend's current partial-success behavior.
+  the frontend's current partial-success behavior. An all-failed batch still
+  returns `200`.
 - Scope every lookup by `userId`; a foreign ID is a failed item, never a
   cross-tenant write.
+- Use stable codes: `NOT_FOUND`, `HAS_ACTIVE_PLANTS`,
+  `HAS_ACTIVE_DEPENDENTS`, and `DELETE_FAILED`.
 - Keep the single-record `DELETE` routes unchanged.
 
 **Acceptance**
 
 - A mixed batch reports both deleted and failed items.
-- Already-deleted IDs are reported as failures, not 500s.
-- Harvest/seed constraint failures return a stable `code` the UI can translate.
+- Already-deleted and foreign IDs are reported as `NOT_FOUND`, not 500s.
+- Seed/strain/harvest dependency failures use the stable codes above.
 
 ---
 
@@ -270,7 +329,9 @@ Response `200`:
   emulator.
 - Gate the suite behind `RUN_INTEGRATION=true` and a dedicated
   `DATABASE_URL`; never point it at the shared Neon database.
-- Add `npm run test:integration`.
+- Initialize Firebase Admin for the emulator, since production initialization
+  currently lives in `main.ts` rather than `AppModule`.
+- Add `npm run test:integration` and a separate CI job.
 - Cover auth guard behavior, ownership, CRUD, soft delete, account deletion,
   batch delete, and the dashboard summary.
 
@@ -278,7 +339,8 @@ Response `200`:
 
 - The default `npm test` remains fast and mocked.
 - The integration suite can run locally and in a separate CI job.
-- The suite fails if it detects a non-disposable database.
+- The suite fails before connecting if the database host is not local or the
+  `RUN_INTEGRATION` flag is missing.
 
 ---
 
@@ -286,8 +348,8 @@ Response `200`:
 
 **Scope**
 
-- Re-run `npm audit` and record the current counts (Phase 8 recorded 74 total:
-  2 low, 33 moderate, 35 high, 4 critical).
+- Record the current `npm audit` baseline: 76 total (2 low, 34 moderate, 35 high,
+  5 critical).
 - Upgrade in small batches: Nest core, Prisma, Firebase Admin, validation and
   test tooling.
 - Keep `tsc`, unit, E2E, lint, and build green after each batch.
@@ -296,7 +358,8 @@ Response `200`:
 **Acceptance**
 
 - No high/critical advisory remains without a documented, time-bound exception.
-- `package-lock.json` is the only dependency artifact change.
+- `package.json`/`package-lock.json` change only where a major or direct upgrade
+  requires it; record any config change.
 
 ---
 

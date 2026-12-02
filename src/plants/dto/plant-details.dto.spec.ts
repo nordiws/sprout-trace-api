@@ -48,8 +48,8 @@ describe('PlantDetailsDTO', () => {
       userId: 'user-1',
       seedId: 'seed-1',
       harvestId: 'harvest-1',
-      motherPlantId: null,
-      propagationType: 'SEED',
+      motherPlantId: 'mother-1',
+      propagationType: 'CLONE',
       seed: {
         id: 'seed-1',
         name: 'Seed A',
@@ -62,7 +62,7 @@ describe('PlantDetailsDTO', () => {
         id: 'harvest-1',
         name: 'Harvest A',
       },
-      motherPlant: null,
+      motherPlant: { id: 'mother-1', code: 'M001' },
     } as unknown as PlantDetailsEntity
 
     const growthLogs = [
@@ -98,6 +98,8 @@ describe('PlantDetailsDTO', () => {
     const result = PlantDetailsDTO.fromEntity(entity, growthLogs)
 
     expect(result.imagePublicId).toBe('plants/user-1/plant')
+    expect(result.motherPlantId).toBe('mother-1')
+    expect(result.motherPlantCode).toBe('M001')
     expect(result.growthLogs).toEqual([
       expect.objectContaining({
         id: 'log-1',

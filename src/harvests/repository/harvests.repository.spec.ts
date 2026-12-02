@@ -98,6 +98,11 @@ describe('HarvestsRepository', () => {
                 where: { active: true },
                 include: plantInclude,
               },
+              _count: {
+                select: {
+                  plants: { where: { active: true } },
+                },
+              },
             },
           }),
         ),

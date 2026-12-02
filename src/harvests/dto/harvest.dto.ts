@@ -15,9 +15,15 @@ export class HarvestDTO {
   harvestType: HarvestType
   notes?: string
   totalYield?: number
+  plantCount?: number
+  plantsPreview?: PlantDTO[]
   plants: PlantDTO[]
 
   static fromEntity(this: void, entity: HarvestWithPlants): HarvestDTO {
+    const plants = entity.plants.map((plant) =>
+      PlantDTO.fromPlantWithStrain(plant),
+    )
+
     return {
       id: entity.id,
       code: entity.code,
@@ -29,8 +35,11 @@ export class HarvestDTO {
       harvestType: entity.harvestType,
       notes: entity.notes ?? undefined,
       totalYield: entity.totalYield?.toNumber(),
-
-      plants: entity.plants.map((plant) => PlantDTO.fromPlantWithStrain(plant)),
+      plantCount: entity._count?.plants ?? plants.length,
+      plantsPreview: [...plants]
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .slice(0, 5),
+      plants,
     }
   }
 }
