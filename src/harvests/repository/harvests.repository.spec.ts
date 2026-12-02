@@ -132,7 +132,7 @@ describe('HarvestsRepository', () => {
     it('should apply pagination correctly', async () => {
       prisma.$transaction.mockResolvedValue([0, []] as any)
 
-      await repo.findAll('user-1', { page: 3, limit: 20 } as any)
+      await repo.findAll('user-1', { page: 3, limit: 20 })
 
       expect(prisma.harvest.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -296,7 +296,7 @@ describe('HarvestsRepository', () => {
 
       const result = await repo.update('user-1', 'h1', {
         name: 'updated',
-      } as any)
+      })
 
       expect(prisma.harvest.update).toHaveBeenCalledWith({
         where: { id: 'h1', userId: 'user-1', active: true },
@@ -328,7 +328,7 @@ describe('HarvestsRepository', () => {
       const result = await repo.findPlants('user-1', 'h1', {
         page: 2,
         limit: 5,
-      } as any)
+      })
 
       const where = {
         harvestId: 'h1',
@@ -358,7 +358,7 @@ describe('HarvestsRepository', () => {
         limit: 10,
         from: '2026-01-01T00:00:00.000Z',
         to: '2026-02-01T00:00:00.000Z',
-      } as any)
+      })
 
       const where = {
         harvestId: 'h1',

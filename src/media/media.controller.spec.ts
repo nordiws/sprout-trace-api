@@ -35,7 +35,7 @@ describe('MediaController', () => {
       const expectedSignature = { signature: 'mock-sig', timestamp: 123456789 }
       mediaService.getStorageSignature.mockReturnValue(expectedSignature)
 
-      const result = controller.getSignature(user, { folder } as any)
+      const result = controller.getSignature(user, { folder })
 
       expect(mediaService.getStorageSignature).toHaveBeenCalledWith(
         folder,

@@ -183,7 +183,7 @@ describe('HarvestsService', () => {
       const name = 'Updated Harvest'
       const dto: UpdateHarvestDTO = {
         name: name,
-      } as any
+      }
 
       harvestsRepository.findOne.mockResolvedValue(harvestEntity)
       harvestsRepository.update.mockResolvedValue({

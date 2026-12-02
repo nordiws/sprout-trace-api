@@ -642,7 +642,7 @@ describe('PlantsService', () => {
       const result = await service.findHarvestGrowthLogs(userId, harvestId, {
         page: 1,
         limit: 10,
-      } as any)
+      })
 
       expect(ownershipService.assertHarvestOwned).toHaveBeenCalledWith(
         userId,

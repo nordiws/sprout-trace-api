@@ -101,7 +101,7 @@ describe('StrainsController', () => {
   it('should call update with user id, strain id and dto', async () => {
     const dto: UpdateStrainDTO = {
       name: 'Updated Strain',
-    } as any
+    }
 
     const expectedResult = { id: strainId }
 
@@ -126,7 +126,7 @@ describe('StrainsController', () => {
     const ids = [randomUUID(), randomUUID()]
     const expectedResult = { deleted: [ids[0]], failed: [] }
 
-    service.batchDelete.mockResolvedValue(expectedResult as any)
+    service.batchDelete.mockResolvedValue(expectedResult)
 
     const result = await controller.batchDelete(user, { ids })
 

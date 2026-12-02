@@ -87,7 +87,7 @@ describe('PlantsRepository', () => {
       await repo.findAllWithStrainSeedHarvest('user-1', {
         page: 3,
         limit: 20,
-      } as any)
+      })
 
       expect(prisma.plant.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -231,7 +231,7 @@ describe('PlantsRepository', () => {
 
       await repo.update('user-1', 'p1', {
         imagePublicId: 'plants/user-1/new-image',
-      } as any)
+      })
 
       expect(prisma.plant.update).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -250,7 +250,7 @@ describe('PlantsRepository', () => {
         expectedFloweringDate: null,
         lastWateredAt: null,
         nextWateringAt: null,
-      } as any)
+      })
 
       expect(prisma.plant.update).toHaveBeenCalledWith(
         expect.objectContaining({

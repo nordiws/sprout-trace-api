@@ -82,7 +82,7 @@ describe('StrainsRepository', () => {
     it('should apply pagination correctly', async () => {
       prisma.$transaction.mockResolvedValue([0, []])
 
-      await repo.findAll('user-1', { page: 2, limit: 25 } as any)
+      await repo.findAll('user-1', { page: 2, limit: 25 })
 
       expect(prisma.strain.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -162,7 +162,7 @@ describe('StrainsRepository', () => {
 
       const result = await repo.update('user-1', 'st1', {
         name: 'Updated',
-      } as any)
+      })
 
       expect(prisma.strain.update).toHaveBeenCalledWith({
         where: {

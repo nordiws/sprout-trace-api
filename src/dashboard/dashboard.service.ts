@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common'
 import { PlantStatus } from '@prisma/client'
 import {
-  DashboardCountsDTO,
   DashboardSummaryDTO,
   MonthlyHarvestsDTO,
   PlantStatusCountsDTO,
@@ -41,18 +40,16 @@ export class DashboardService {
       ])
 
     return {
-      counts: counts as DashboardCountsDTO,
+      counts: counts,
       plantStatusCounts: this.toStatusCounts(statusRows),
       monthlyHarvests: this.toMonthlyHarvests(completedHarvests, months, now),
-      upcomingPlants: upcomingPlants.map(
-        (plant): UpcomingPlantDTO => ({
-          id: plant.id,
-          code: plant.code,
-          status: plant.status,
-          strainName: plant.seed.strain.name,
-          expectedHarvestDate: plant.expectedHarvestDate.toISOString(),
-        }),
-      ),
+      upcomingPlants: upcomingPlants.map((plant): UpcomingPlantDTO => ({
+        id: plant.id,
+        code: plant.code,
+        status: plant.status,
+        strainName: plant.seed.strain.name,
+        expectedHarvestDate: plant.expectedHarvestDate.toISOString(),
+      })),
     }
   }
 

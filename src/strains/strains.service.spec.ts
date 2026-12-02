@@ -149,7 +149,7 @@ describe('StrainsService', () => {
 
       strainsRepository.findAll.mockResolvedValue({
         total: 1,
-        data: [strainListItem as any],
+        data: [strainListItem],
       })
 
       const result = await service.findAll(userId, filters)
@@ -166,7 +166,7 @@ describe('StrainsService', () => {
   describe('findOne', () => {
     it('should return strain details when found', async () => {
       strainsRepository.findByIdWithPlants.mockResolvedValue(
-        strainWithPlantsEntity as any,
+        strainWithPlantsEntity,
       )
 
       const result = await service.findOne(userId, strainId)
@@ -194,9 +194,9 @@ describe('StrainsService', () => {
   describe('create', () => {
     it('should create and return strain DTO', async () => {
       strainsRepository.findByName.mockResolvedValue(null)
-      strainsRepository.create.mockResolvedValue(strainEntity as any)
+      strainsRepository.create.mockResolvedValue(strainEntity)
 
-      const result = await service.create(userId, dto as any)
+      const result = await service.create(userId, dto)
 
       expect(strainsRepository.findByName).toHaveBeenCalledWith(
         userId,
@@ -208,7 +208,7 @@ describe('StrainsService', () => {
     })
 
     it('should reject an active strain with the same name', async () => {
-      strainsRepository.findByName.mockResolvedValue(strainEntity as any)
+      strainsRepository.findByName.mockResolvedValue(strainEntity)
 
       await expect(service.create(userId, dto as any)).rejects.toThrow(
         ConflictException,
@@ -220,10 +220,10 @@ describe('StrainsService', () => {
       strainsRepository.findByName.mockResolvedValue({
         ...strainEntity,
         active: false,
-      } as any)
-      strainsRepository.restore.mockResolvedValue(strainEntity as any)
+      })
+      strainsRepository.restore.mockResolvedValue(strainEntity)
 
-      const result = await service.create(userId, dto as any)
+      const result = await service.create(userId, dto)
 
       expect(strainsRepository.restore).toHaveBeenCalledWith(
         userId,
@@ -237,13 +237,13 @@ describe('StrainsService', () => {
 
   describe('update', () => {
     it('should update strain after existence check', async () => {
-      strainsRepository.findOne.mockResolvedValue(strainEntity as any)
+      strainsRepository.findOne.mockResolvedValue(strainEntity)
       strainsRepository.update.mockResolvedValue({
         ...strainEntity,
         name: 'Updated Strain',
       })
 
-      const result = await service.update(userId, strainId, dto as any)
+      const result = await service.update(userId, strainId, dto)
 
       expect(strainsRepository.findOne).toHaveBeenCalledWith(userId, strainId)
       expect(strainsRepository.update).toHaveBeenCalledWith(
@@ -258,8 +258,8 @@ describe('StrainsService', () => {
   describe('batchDelete', () => {
     it('reports dependency and missing-strain failures per item', async () => {
       strainsRepository.findOne
-        .mockResolvedValueOnce(strainEntity as any)
-        .mockResolvedValueOnce(strainEntity as any)
+        .mockResolvedValueOnce(strainEntity)
+        .mockResolvedValueOnce(strainEntity)
         .mockResolvedValueOnce(null)
       strainsRepository.hasActiveDependents
         .mockResolvedValueOnce(false)
@@ -287,7 +287,7 @@ describe('StrainsService', () => {
 
   describe('softDelete', () => {
     it('should soft delete strain after existence check', async () => {
-      strainsRepository.findOne.mockResolvedValue(strainEntity as any)
+      strainsRepository.findOne.mockResolvedValue(strainEntity)
       strainsRepository.hasActiveDependents.mockResolvedValue(false)
       strainsRepository.softDelete.mockResolvedValue()
 
@@ -305,7 +305,7 @@ describe('StrainsService', () => {
     })
 
     it('should reject deletion when active dependents exist', async () => {
-      strainsRepository.findOne.mockResolvedValue(strainEntity as any)
+      strainsRepository.findOne.mockResolvedValue(strainEntity)
       strainsRepository.hasActiveDependents.mockResolvedValue(true)
 
       await expect(service.softDelete(userId, strainId)).rejects.toThrow(

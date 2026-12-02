@@ -1,6 +1,6 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–12 completed and verified; Phase 13 approved and in progress (13A/13B done, 13C pending)
+**Status:** Phases 0–13 completed and verified; Phase 14 is not approved
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
@@ -736,20 +736,22 @@ additive migration is applied (15 total); no seed was run.
 
 ---
 
-### Phase 13 — API follow-ups and contract gaps — 🚧 in progress
+### Phase 13 — API follow-ups and contract gaps — ✅ complete
 
-**Status:** approved and staged; see `docs/PHASE_13_PLAN.md`.
-**Progress:** 13A contract completeness and 13B read/batch endpoints are
-implemented. 13C (integration suite, CI trigger, dependency upgrades) is pending.
+**Status:** approved, implemented, and verified; see `docs/PHASE_13_PLAN.md` and
+`docs/PHASE_13_RESULTS.md`.
+**Progress:** 13A contract completeness, 13B read/batch endpoints, and 13C
+dependency/CI work are implemented. BE-13.7 (opt-in live integration suite) is
+deferred by decision.
 **Scope:** complete the remaining response shapes, add the dashboard summary and
-detail sub-resources, add batch soft-delete endpoints, add an opt-in integration
-suite, upgrade dependencies, and fix the CI branch trigger. Additive routes and
-response fields only; no destructive migration and no seeding.
+detail sub-resources, add batch soft-delete endpoints, reduce dependency
+advisories, and fix the CI branch trigger. Additive routes and response fields
+only; no destructive migration and no seeding.
 
 **Why:** the frontend contract still lists workarounds for mother-plant fields,
 seed `dateAdded`, unbounded harvest plants, the missing dashboard summary, detail
-refetches, and sequential batch deletes. Phase 8 also deferred live integration
-coverage and dependency upgrades.
+refetches, and sequential batch deletes. Phase 8 also deferred dependency
+upgrades.
 
 **Out of scope:** `/api/v2`, Firebase-owned account fields, demo seeding,
 production backfill, and hard-delete retention/restore (Phase 14).

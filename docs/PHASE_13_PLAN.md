@@ -29,10 +29,10 @@ these corrections:
 - **BE-13.6 defines per-item codes.** Use `NOT_FOUND`, `HAS_ACTIVE_PLANTS`,
   `HAS_ACTIVE_DEPENDENTS`, and `DELETE_FAILED`; all-failed batches still return
   `200` with per-item results.
-- **BE-13.7 includes bootstrap work.** The integration suite must initialize
-  Firebase Admin for the emulator and add a disposable-database guard that
-  rejects non-local hosts. `docker-compose.yml` currently provides only
-  PostgreSQL.
+- **BE-13.7 is deferred by decision (2026-12-02).** The live integration suite,
+  Firebase Auth emulator, and Docker bootstrap are out of scope for Phase 13.
+  Verification stays on unit tests plus the mocked local E2E suite. Revisit only
+  with explicit approval for Docker/emulator infrastructure.
 - **BE-13.8 uses the current baseline.** `npm audit` reports 76 total
   vulnerabilities (2 low, 34 moderate, 35 high, 5 critical), not the Phase 8
   count of 74.
@@ -43,7 +43,7 @@ Implementation stages:
 | --- | --- | --- |
 | 13A | BE-13.1, BE-13.2, BE-13.3 | Contract completeness |
 | 13B | BE-13.4, BE-13.5, BE-13.6 | Read and batch endpoints |
-| 13C | BE-13.7, BE-13.9, BE-13.8 | Integration, CI, dependencies |
+| 13C | BE-13.8, BE-13.9 | Dependencies and CI |
 
 Phase 14 remains a preview only and is not approved.
 
@@ -64,7 +64,7 @@ and batch work.
 - Remove the dashboard's fan-out of list requests.
 - Give detail tabs dedicated, paginated sub-resources.
 - Replace sequential client-side batch deletes with one endpoint per resource.
-- Add a real integration test path and a dependency-upgrade baseline.
+- Reduce dependency advisories and keep CI on the real default branch.
 - Leave retention/hard delete as a separate, explicitly approved phase.
 
 ### Non-goals
@@ -87,7 +87,7 @@ and batch work.
 | BE-13.4 | No dashboard summary endpoint | API contract gap 2 | P2 | M |
 | BE-13.5 | Detail tabs refetch the full detail payload | API contract gap 6 | P2 | M |
 | BE-13.6 | No batch/bulk endpoints | API contract gap 7 | P2 | M |
-| BE-13.7 | Live Firebase/PostgreSQL integration E2E is unrun | Phase 5/8 deferred items | P2 | M |
+| BE-13.7 | Live Firebase/PostgreSQL integration E2E is unrun | Phase 5/8 deferred items | — | Deferred |
 | BE-13.8 | Dependency audit has unresolved high/critical findings | Phase 8 deferred items | P2 | M–L |
 | BE-13.9 | CI workflow watches `main` but the default branch is `master` | Operational check | P3 | XS |
 | BE-14 | No hard-delete retention, restore, or orphan cleanup | Phase 12 out of scope | P3 | L–XL |
@@ -321,26 +321,24 @@ Response `200`:
 
 ---
 
-### BE-13.7 · Add an opt-in live integration suite
+### BE-13.7 · ~~Add an opt-in live integration suite~~ (deferred)
 
-**Scope**
+**Status:** Deferred on 2026-12-02. No live integration suite, Firebase Auth
+emulator, or Docker bootstrap is added in Phase 13.
 
-- Use the existing `docker-compose.yml` PostgreSQL service plus the Firebase Auth
-  emulator.
-- Gate the suite behind `RUN_INTEGRATION=true` and a dedicated
-  `DATABASE_URL`; never point it at the shared Neon database.
+**Rationale**
+
+- Verification is limited to unit tests and the mocked local E2E suite.
+- Docker/emulator infrastructure needs explicit approval and a dedicated change.
+
+**If revisited later**
+
+- Use a disposable PostgreSQL instance plus the Firebase Auth emulator.
+- Gate the suite behind `RUN_INTEGRATION=true` and a dedicated `DATABASE_URL`;
+  never point it at the shared Neon database.
 - Initialize Firebase Admin for the emulator, since production initialization
-  currently lives in `main.ts` rather than `AppModule`.
+  lives in `main.ts` rather than `AppModule`.
 - Add `npm run test:integration` and a separate CI job.
-- Cover auth guard behavior, ownership, CRUD, soft delete, account deletion,
-  batch delete, and the dashboard summary.
-
-**Acceptance**
-
-- The default `npm test` remains fast and mocked.
-- The integration suite can run locally and in a separate CI job.
-- The suite fails before connecting if the database host is not local or the
-  `RUN_INTEGRATION` flag is missing.
 
 ---
 
@@ -387,7 +385,7 @@ Recommended order:
 2. BE-13.3.
 3. BE-13.4 and BE-13.5.
 4. BE-13.6.
-5. BE-13.7, BE-13.8, BE-13.9.
+5. BE-13.8, BE-13.9.
 
 ---
 
@@ -402,7 +400,7 @@ Recommended order:
 | `nest build` | pass |
 | `prisma validate` | pass |
 | `prisma migrate status` | unchanged unless an index migration is added |
-| Integration suite | pass locally (BE-13.7) |
+| Integration suite | out of scope (BE-13.7 deferred) |
 | `npm audit` | recorded; no unexplained high/critical |
 
 ---

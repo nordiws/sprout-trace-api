@@ -76,7 +76,7 @@ describe('SeedsRepository', () => {
     it('should apply pagination correctly', async () => {
       prisma.$transaction.mockResolvedValue([0, []])
 
-      await repo.findAll('user-1', { page: 4, limit: 25 } as any)
+      await repo.findAll('user-1', { page: 4, limit: 25 })
 
       expect(prisma.seed.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -169,7 +169,7 @@ describe('SeedsRepository', () => {
 
       const result = await repo.update('user-1', 's1', {
         name: 'Updated',
-      } as any)
+      })
 
       expect(prisma.seed.update).toHaveBeenCalledWith({
         where: {

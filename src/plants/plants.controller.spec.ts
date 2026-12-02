@@ -193,7 +193,7 @@ describe('PlantsController', () => {
     const ids = [randomUUID(), randomUUID()]
     const expectedResult = { deleted: [ids[0]], failed: [] }
 
-    service.batchDelete.mockResolvedValue(expectedResult as any)
+    service.batchDelete.mockResolvedValue(expectedResult)
 
     const result = await controller.batchDelete(user, { ids })
 
