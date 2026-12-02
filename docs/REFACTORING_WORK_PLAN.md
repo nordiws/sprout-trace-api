@@ -1,12 +1,12 @@
 # Refactoring & Hardening Work Plan
 
-**Status:** Phases 0–12 completed and verified
+**Status:** Phases 0–12 completed and verified; Phase 13 proposed
 **Date:** 2026-11-30
 **Repository:** `sprout-trace-api`
 **Baseline commit:** `e87964c`
 **Scope:** Correctness, security, data integrity, performance, developer experience. No new product features.
 
-> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`; Phase 12 results are in `docs/PHASE_12_RESULTS.md`. No later phase is approved.
+> **Approval gate:** each phase starts only after explicit approval. Phase 1 results are in `docs/PHASE_1_RESULTS.md`; Phase 2 results are in `docs/PHASE_2_RESULTS.md`; Phase 3 results are in `docs/PHASE_3_RESULTS.md`; Phase 4 results are in `docs/PHASE_4_RESULTS.md`; Phase 5 results are in `docs/PHASE_5_RESULTS.md`; Phase 6 results are in `docs/PHASE_6_RESULTS.md`; Phase 7 results are in `docs/PHASE_7_RESULTS.md`; Phase 8 results are in `docs/PHASE_8_RESULTS.md`; Phase 9 results are in `docs/PHASE_9_RESULTS.md`; Phase 10 results are in `docs/PHASE_10_RESULTS.md`; Phase 11 results are in `docs/PHASE_11_RESULTS.md`; Phase 12 results are in `docs/PHASE_12_RESULTS.md`. Phase 13 is proposed in `docs/PHASE_13_PLAN.md` and is not approved.
 
 ---
 
@@ -733,6 +733,27 @@ commit (D5). A hard-delete retention job is out of scope.
 **Verification:** 38/38 unit suites (281 tests), 1/1 E2E suite (23 tests), lint,
 TypeScript, Prisma validation, build, and `prisma migrate status` pass. The
 additive migration is applied (15 total); no seed was run.
+
+---
+
+### Phase 13 — API follow-ups and contract gaps — 📝 proposed
+
+**Status:** proposed; see `docs/PHASE_13_PLAN.md`. Not approved and not started.
+**Scope:** complete the remaining response shapes, add the dashboard summary and
+detail sub-resources, add batch soft-delete endpoints, add an opt-in integration
+suite, upgrade dependencies, and fix the CI branch trigger. Additive routes and
+response fields only; no destructive migration and no seeding.
+
+**Why:** the frontend contract still lists workarounds for mother-plant fields,
+seed `dateAdded`, unbounded harvest plants, the missing dashboard summary, detail
+refetches, and sequential batch deletes. Phase 8 also deferred live integration
+coverage and dependency upgrades.
+
+**Out of scope:** `/api/v2`, Firebase-owned account fields, demo seeding,
+production backfill, and hard-delete retention/restore (Phase 14).
+
+**Exit criteria:** every Phase 13 work item in `docs/PHASE_13_PLAN.md` is
+implemented and verified; the frontend follow-ups can remove their fallbacks.
 
 ---
 
